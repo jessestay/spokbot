@@ -88,9 +88,17 @@ test('AC5: expertLens loads jesse-voice.md from the instance dir given by env (s
     if (!c || c.length < 10) { console.error('empty lens'); process.exit(3); }
     console.log('lens-bytes=' + c.length);
   `;
-  for (const dir of [tmpInstance('split'), tmpInstance('unsplit'),
-                     '/home/hatch/workspace/spokbot-build/baseline-server',
-                     '/home/hatch/workspace/spokbot-build/spokbot-instance-jesse']) {
+  // Extra real-instance dirs: the two known local checkouts when they
+  // exist on this machine, plus any dirs named by
+  // SPOKBOT_TEST_INSTANCE_DIRS (path-delimited) — e.g. the staged
+  // instance on macf-server (US-FW-002 portability fix: the hardcoded
+  // local paths made this test un-runnable on any other host).
+  const extraDirs = [
+    '/home/hatch/workspace/spokbot-build/baseline-server',
+    '/home/hatch/workspace/spokbot-build/spokbot-instance-jesse',
+    ...(process.env.SPOKBOT_TEST_INSTANCE_DIRS || '').split(path.delimiter),
+  ].filter((d) => d && fs.existsSync(d));
+  for (const dir of [tmpInstance('split'), tmpInstance('unsplit'), ...extraDirs]) {
     const out = execFileSync(process.execPath, ['-e', script], {
       env: { ...process.env, SPOKBOT_INSTANCE_DIR: dir }, encoding: 'utf8',
     });
