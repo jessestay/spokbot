@@ -6,10 +6,11 @@
  * Chromium (slack-agents/.playwright-browsers) headless, loads a public
  * page, writes a screenshot artifact into .state/.
  *
- * Run in ENGINE context (same env as the macf-engine service):
- *   cd /home/ubuntu/workspace/macf/slack-agents
- *   HOME=/home/ubuntu/workspace/macf/engine-home \
- *   PLAYWRIGHT_BROWSERS_PATH=/home/ubuntu/workspace/macf/slack-agents/.playwright-browsers \
+ * Run in ENGINE context (same env as the macf-engine service), from the
+ * slack-agents directory of your checkout:
+ *   cd <checkout>/slack-agents
+ *   HOME=<engine-home> \
+ *   PLAYWRIGHT_BROWSERS_PATH=<checkout>/slack-agents/.playwright-browsers \
  *     node engine/playwright-smoke.js
  * Exits 0 and prints SMOKE_OK on success.
  */

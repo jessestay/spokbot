@@ -23,6 +23,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 // PORTABILITY (Oct 28, 2026): these files live in the MACF root of the VM
@@ -31,10 +32,12 @@ const path = require('path');
 // fail on every other host while testing nothing about that host. Resolve
 // against candidate roots (MACF_ROOT env wins); where neither file exists,
 // skip — the invariants below still run wherever the files live.
+// US-FW-002 (Nov 17, 2026): the per-machine candidate literals are gone —
+// the running user's own home workspace is the candidate, whichever
+// user or host that is.
 const CANDIDATE_ROOTS = [
   process.env.MACF_ROOT,
-  '/home/hatch/workspace/macf',
-  '/home/ubuntu/workspace/macf',
+  path.join(os.homedir(), 'workspace', 'macf'),
   path.resolve(__dirname, '..', '..', '..'),
 ].filter(Boolean);
 function resolveUnderRoots(rel) {

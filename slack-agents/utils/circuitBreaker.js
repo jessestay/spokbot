@@ -51,12 +51,13 @@
 const fs = require('fs');
 const path = require('path');
 
+// State dir via the single shared resolver in utils/instancePaths.js
+// (US-FW-002): MACF_STATE_DIR still wins through it, and the checkout's
+// own .state is the default for every user — no per-machine canonical.
+const { resolvedStateDir } = require('./instancePaths');
 function stateFilePath() {
   if (process.env.MACF_BREAKER_STATE_PATH) return process.env.MACF_BREAKER_STATE_PATH;
-  if (process.env.MACF_STATE_DIR) return path.join(process.env.MACF_STATE_DIR, 'circuit-breaker.json');
-  const canonical = '/home/hatch/workspace/macf/slack-agents/.state';
-  if (fs.existsSync(canonical)) return path.join(canonical, 'circuit-breaker.json');
-  return path.join(process.env.HOME || '/home/hatch', 'workspace', 'macf', 'slack-agents', '.state', 'circuit-breaker.json');
+  return path.join(resolvedStateDir(), 'circuit-breaker.json');
 }
 
 function eventsFilePath() {

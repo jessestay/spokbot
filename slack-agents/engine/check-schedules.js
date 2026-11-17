@@ -22,20 +22,24 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const MANIFEST_PATH = path.join(__dirname, 'schedules.json');
 const HEAL_REQUEST_PATH = path.join(__dirname, '.schedule-heal-request.json');
 
-// Runtime cron definition copies (read-only mirrors of saved jobs).
+// Runtime cron definition copies (read-only mirrors of saved jobs) live
+// in the operator's home workspace (US-FW-002: os.homedir() anchor, no
+// hardcoded operator home).
+const HOME_DIR = os.homedir();
 const CRON_DIRS = [
-  path.join(process.env.HOME || '/home/hatch', 'workspace/cron.d'),
-  path.join(process.env.HOME || '/home/hatch', 'workspace/system-cron.d'),
+  path.join(HOME_DIR, 'workspace/cron.d'),
+  path.join(HOME_DIR, 'workspace/system-cron.d'),
 ];
 
 function collectKnownIds() {
   const ids = new Set();
-  const goalsDir = path.join(process.env.HOME || '/home/hatch', 'workspace/goals');
+  const goalsDir = path.join(HOME_DIR, 'workspace/goals');
   const dirs = [...CRON_DIRS];
   try {
     for (const g of fs.readdirSync(goalsDir)) {

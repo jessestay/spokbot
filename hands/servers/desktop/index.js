@@ -44,7 +44,8 @@ const {
 const HANDS_ROOT = path.resolve(__dirname, '..', '..');
 const ROLE_TOKENS_FILE = path.join(HANDS_ROOT, '.role-tokens');
 const AUDIT_LOG = path.join(HANDS_ROOT, 'logs', 'desktop-audit.log');
-const DESKTOP_RUN_CLIENT = '/home/hatch/workspace/desktop-agent/bin/desktop-run';
+const { desktopRunClient } = require('./paths');
+const DESKTOP_RUN_CLIENT = desktopRunClient();
 const ALLOWED_ROLES = ['CTO', 'CEO'];
 
 // ─── Role gate (layer 2, enforced when the client identifies a role) ────────

@@ -4,8 +4,11 @@
 # per group to canary.log: "<ISO-8601 UTC> <group> <OK|FAIL> <latency>s".
 # Installed 2026-10-22 with the desk-first local-tier restructure.
 set -u
-ENV_FILE=/home/hatch/workspace/macf/gateway/gateway.env
-LOG=/home/hatch/workspace/macf/gateway/canary.log
+# Paths resolve relative to this script's own directory (US-FW-002:
+# no hardcoded operator tree).
+GATEWAY_DIR="$(cd "$(dirname "$0")" && pwd)"
+ENV_FILE="$GATEWAY_DIR/gateway.env"
+LOG="$GATEWAY_DIR/canary.log"
 KEY=$(grep -E '^LITELLM_MASTER_KEY=' "$ENV_FILE" | head -1 | cut -d= -f2-)
 for GROUP in macf-cheap macf-local; do
   RESP_BODY=$(mktemp)

@@ -9,6 +9,8 @@
  */
 const { rolesGranting, probeServer } = require('./helpers/probe');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 describe('google-workspace MCP connectivity', () => {
   test('google-workspace is granted to at least one role', () => {
@@ -17,13 +19,18 @@ describe('google-workspace MCP connectivity', () => {
   });
 
   test('workspace-mcp-proxied binary exists and is executable', () => {
-    const bin = '/home/hatch/.local/bin/workspace-mcp-proxied';
+    // US-FW-002: anchored to the operator's home (or explicit override),
+    // never a hardcoded machine path.
+    const bin = process.env.WORKSPACE_MCP_PROXIED || path.join(os.homedir(), '.local', 'bin', 'workspace-mcp-proxied');
     expect(fs.existsSync(bin)).toBe(true);
     fs.accessSync(bin, fs.constants.X_OK);
   });
 
   test('Google credentials are stored with secure permissions', () => {
-    const credPath = '/home/hatch/.google_workspace_mcp/credentials/jessestay@gmail.com.json';
+    // This connectivity suite is instance-bound by design (it probes the
+    // operator's live credential); WORKSPACE_MCP_CREDENTIALS overrides
+    // the default credential file under the operator's home.
+    const credPath = process.env.WORKSPACE_MCP_CREDENTIALS || path.join(os.homedir(), '.google_workspace_mcp', 'credentials', 'jessestay@gmail.com.json');
     expect(fs.existsSync(credPath)).toBe(true);
     const mode = fs.statSync(credPath).mode & 0o777;
     expect(mode).toBeLessThanOrEqual(0o600);

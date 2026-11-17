@@ -69,7 +69,7 @@ describe('#925 A — contract-carried postconditions for directives', () => {
 
   test('contract postconditions with absolute paths are rejected', () => {
     const pcs = derivePostconditions(batchDirective([
-      { type: 'file_exists', path: '/home/ubuntu/workspace/macf/engine-home/workspace/agent-sandbox/content/x.json' },
+      { type: 'file_exists', path: '/operator/machine/workspace/agent-sandbox/content/x.json' },
       { type: 'json_array_min', path: BATCH, field: 'drafts', min: 3 },
     ]));
     expect(pcs.some(p => String(p.path || '').startsWith('/'))).toBe(false);

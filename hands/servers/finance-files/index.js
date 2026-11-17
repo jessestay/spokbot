@@ -37,7 +37,8 @@ const {
 const HANDS_ROOT = path.resolve(__dirname, '..', '..');
 const ROLE_TOKENS_FILE = path.join(HANDS_ROOT, '.role-tokens');
 const AUDIT_LOG = path.join(HANDS_ROOT, 'logs', 'finance-files-audit.log');
-const FINANCE_DIR = '/home/ubuntu/workspace/macf/engine-home/workspace/agent-sandbox/finance';
+const { financeDir } = require('./paths');
+const FINANCE_DIR = financeDir();
 
 const FILES = {
   finance_snapshot_read: { file: 'finance-snapshot.md', description: 'The current finance snapshot (balances, net cash, obligations summary, flags) as last rewritten by the deterministic Finance Repeat check. Returns content + file mtime.' },

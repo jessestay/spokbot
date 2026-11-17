@@ -23,11 +23,13 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-// Workspace sandbox — agents can only write here
-const SANDBOX = path.join(process.env.HOME || '/home/hatch', 'workspace', 'agent-sandbox');
+// Workspace sandbox — agents can only write here. Anchored to the
+// running user's home (US-FW-002); no hardcoded operator home.
+const SANDBOX = path.join(os.homedir(), 'workspace', 'agent-sandbox');
 
 // Per-tool timeouts (ms)
 const TIMEOUTS = {
@@ -148,7 +150,11 @@ function fileList(relativePath = '') {
  * single-threaded; one long command blocks all others): cap the output,
  * cap the scope, never run unbounded recursive scans.
  */
-const DESKTOP_RUN_CLIENT = '/home/hatch/workspace/desktop-agent/bin/desktop-run';
+// US-FW-002: explicit DESKTOP_RUN_CLIENT env wins; otherwise the
+// client lives in the operator's home workspace (same anchor the
+// desktop hands server uses — hands/servers/desktop/paths.js).
+const DESKTOP_RUN_CLIENT = process.env.DESKTOP_RUN_CLIENT ||
+  path.join(os.homedir(), 'workspace', 'desktop-agent', 'bin', 'desktop-run');
 
 function desktopCall(argv, timeoutMs) {
   try {
@@ -685,7 +691,7 @@ const TOOLS = {
   },
   fileWrite: {
     fn: (args) => fileWrite(args.path, args.content),
-    description: 'Write a file to the agent sandbox. Input: {path, content}. Path must be RELATIVE (e.g. "reports/status.txt", NOT "/home/sandbox/..."). Returns sandbox path.',
+    description: 'Write a file to the agent sandbox. Input: {path, content}. Path must be RELATIVE (e.g. "reports/status.txt", NOT "/abs/path/..."). Returns sandbox path.',
     argsSchema: {
       type: 'object',
       properties: { path: { type: 'string' }, content: { type: 'string' } },
@@ -1043,4 +1049,6 @@ module.exports = {
   validateArgs,
   TOOLS,
   SANDBOX,
+  // test hooks
+  _DESKTOP_RUN_CLIENT: DESKTOP_RUN_CLIENT,
 };

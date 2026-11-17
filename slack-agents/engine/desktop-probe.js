@@ -28,7 +28,9 @@ const DESKTOP_IP = '100.92.127.117';
 const DESKTOP_USER = 'stay';
 const AGENT_PORT = 8099;
 const SSH_KEY = path.join(os.homedir(), '.ssh', 'desktop_jesse_ed25519');
-const TUNNEL_PROBE = '/home/hatch/bin/tunnel-probe.py';
+// US-FW-002: TUNNEL_PROBE_PATH env wins; otherwise the probe lives in
+// the operator's home bin/ (same homedir anchor as SSH_KEY below).
+const TUNNEL_PROBE = process.env.TUNNEL_PROBE_PATH || path.join(os.homedir(), 'bin', 'tunnel-probe.py');
 
 /**
  * Derive the tunnel proxy "host:3130" from HTTPS_PROXY.
@@ -171,4 +173,6 @@ module.exports = {
   main,
   DESKTOP_IP,
   AGENT_PORT,
+  // test hooks
+  _TUNNEL_PROBE: TUNNEL_PROBE,
 };

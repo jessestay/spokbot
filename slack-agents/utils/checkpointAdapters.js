@@ -32,15 +32,12 @@ const fs = require('fs');
 const path = require('path');
 const { createCheckpointStore } = require('./checkpointStore');
 
-// Same resolution as engine/receipts.js stateDir(): env overrides win;
-// the canonical live-state dir is canonical for every user when it
-// exists; HOME-based fallback only for bare local dev.
+// Same resolution as engine/receipts.js stateDir() — the single shared
+// resolver in utils/instancePaths.js (US-FW-002): legacy env overrides
+// win, then SPOKBOT_STATE_DIR, then the checkout's own .state.
+const { resolvedStateDir } = require('./instancePaths');
 function stateDir() {
-  if (process.env.RAILWAY_VOLUME_MOUNT_PATH) return process.env.RAILWAY_VOLUME_MOUNT_PATH;
-  if (process.env.MACF_STATE_DIR) return process.env.MACF_STATE_DIR;
-  const canonical = '/home/hatch/workspace/macf/slack-agents/.state';
-  try { if (fs.existsSync(canonical)) return canonical; } catch { /* fall through */ }
-  return path.join(process.env.HOME || '/home/hatch', 'workspace', 'macf', 'slack-agents', '.state');
+  return resolvedStateDir();
 }
 
 function resolveCheckpointDir() {

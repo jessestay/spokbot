@@ -195,12 +195,12 @@ function renderMarkdown(rollup) {
 
 // --- live-source loaders (fail-closed) ---
 
+// The single shared resolver in utils/instancePaths.js (US-FW-002):
+// legacy env overrides win, then SPOKBOT_STATE_DIR, then the checkout's
+// own .state — the same directory utils/state.js and receipts.js use.
+const { resolvedStateDir } = require('../utils/instancePaths');
 function stateDir() {
-  if (process.env.RAILWAY_VOLUME_MOUNT_PATH) return process.env.RAILWAY_VOLUME_MOUNT_PATH;
-  if (process.env.MACF_STATE_DIR) return process.env.MACF_STATE_DIR;
-  const canonical = '/home/hatch/workspace/macf/slack-agents/.state';
-  try { if (fs.existsSync(canonical)) return canonical; } catch { /* fall through */ }
-  return path.join(__dirname, '..', '.state');
+  return resolvedStateDir();
 }
 
 function loadDeadLetters(file = path.join(__dirname, '.directive-poll-state.json')) {

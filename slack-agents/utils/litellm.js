@@ -396,8 +396,9 @@ async function chatTurn({ systemPrompt, userMessage, messages, model = 'smart', 
 // the tracked gateway config (proxies/litellm_config.yaml).
 //
 // Requires OPENROUTER_API_KEY in the VM env. The funded key lives on the
-// desktop gateway (C:\Users\stay\claude_proxy\macf_gateway.env); copy it to
-// the VM when the desktop is reachable. Without the key, the fail-fast error
+// desktop gateway (the claude_proxy/macf_gateway.env file on the
+// operator's desktop); copy it to the VM when the desktop is reachable.
+// Without the key, the fail-fast error
 // is preserved so the retry/dead-letter machinery still advances.
 //
 // NOTE: the direct path does not support tools — callers get text only.
