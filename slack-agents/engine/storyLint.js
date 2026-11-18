@@ -19,7 +19,9 @@
  * Errors (exit 1): stringified-field, dangling-reference,
  * missing-criteria, criterion-format, invalid-points, title-format,
  * missing-field, invalid-type, unreadable-registry.
- * Warnings (exit stays 0): no-tests / no-bdd / no-tdd coverage gaps.
+ * Warnings (exit stays 0): no-tests / no-bdd / no-tdd coverage gaps,
+ * and stale-in-progress lifecycle debt (US-FW-006): an in-progress
+ * story whose BDD+TDD evidence is complete and resolving.
  *
  * References resolve relative to the directory that contains the
  * registry's engine/ directory (i.e. the slack-agents/ root), unless
@@ -139,6 +141,21 @@ function lintStory(story, resolveRoot) {
   else if (!hasBdd) warnings.push({ kind: 'no-bdd', message: `${story.id}: no BDD references` });
   else if (!hasTdd) warnings.push({ kind: 'no-tdd', message: `${story.id}: no TDD references` });
 
+  // Lifecycle warning (US-FW-006, F12 step A.3): a story still at
+  // in-progress whose BDD+TDD evidence is complete and resolving has
+  // nothing left but the lifecycle decision — a story may move to
+  // done only when its referenced suites pass, and this lint cannot
+  // run them, so it flags the review debt instead of declaring done.
+  // Stories blocked on coverage or on dangling references already
+  // carry that flag and are never double-flagged here.
+  const hasDangling = errors.some(e => e.kind === 'dangling-reference');
+  if (story.status === 'in-progress' && hasBdd && hasTdd && !hasDangling) {
+    warnings.push({
+      kind: 'stale-in-progress',
+      message: `${story.id}: in-progress with complete BDD+TDD evidence — lifecycle review debt (advance to done when its suites pass, per the status rule)`,
+    });
+  }
+
   return {
     id: story.id,
     status: story.status ?? null,
@@ -162,6 +179,8 @@ function lintStories(stories, resolveRoot) {
     neither: perStory.filter(s => s.bdd_count === 0 && s.tdd_count === 0).length,
     dangling_references: perStory.reduce((n, s) => n + s.errors.filter(e => e.kind === 'dangling-reference').length, 0),
     stringified_fields: perStory.reduce((n, s) => n + s.errors.filter(e => e.kind === 'stringified-field').length, 0),
+    by_status: perStory.reduce((acc, s) => { const k = s.status ?? 'missing'; acc[k] = (acc[k] || 0) + 1; return acc; }, {}),
+    stale_in_progress: perStory.filter(s => s.warnings.some(w => w.kind === 'stale-in-progress')).length,
   };
   const errors = perStory.flatMap(s => s.errors);
   const warnings = perStory.flatMap(s => s.warnings);
@@ -180,7 +199,7 @@ function lintRegistry(registryPath, opts = {}) {
       registry: registryPath,
       resolve_root: resolveRoot,
       stories: [],
-      summary: { total: 0, with_both: 0, tdd_only: 0, bdd_only: 0, neither: 0, dangling_references: 0, stringified_fields: 0 },
+      summary: { total: 0, with_both: 0, tdd_only: 0, bdd_only: 0, neither: 0, dangling_references: 0, stringified_fields: 0, by_status: {}, stale_in_progress: 0 },
       errors: [{ kind: 'unreadable-registry', message: `cannot parse ${registryPath}: ${e.message}` }],
       warnings: [],
     };
