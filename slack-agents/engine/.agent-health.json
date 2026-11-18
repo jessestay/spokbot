@@ -1,0 +1,12 @@
+{
+  "cto": {
+    "agentId": "cto",
+    "directivesReceived": 1,
+    "directivesCompleted": 0,
+    "directivesFailed": 1,
+    "lastActivity": "2026-11-18T19:54:22.434Z",
+    "consecutiveFailures": 1,
+    "status": "degraded",
+    "lastChecked": "2026-11-18T19:54:22.434Z"
+  }
+}
