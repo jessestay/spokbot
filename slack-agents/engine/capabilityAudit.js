@@ -55,6 +55,23 @@ async function probe(name, spec, sdk, tokens) {
   }
 }
 
+/**
+ * The audit report (US-116): baselineFailures names exactly the
+ * BASELINE servers that failed or never answered — a role-granted
+ * server's failure is carried in results but is not a baseline
+ * failure. main() exits non-zero iff baselineFailures is non-empty;
+ * that exit + this report are the signal the supervision layer
+ * tickets on the same day.
+ */
+function buildReport(baseline, results) {
+  return {
+    at: new Date().toISOString(),
+    baseline,
+    baselineFailures: baseline.filter(s => !results[s] || !results[s].ok),
+    results,
+  };
+}
+
 async function main() {
   const grants = JSON.parse(fs.readFileSync(path.join(HANDS_DIR, 'grants.json'), 'utf8'));
   const baseline = (grants.defaults && grants.defaults.baseline_servers) || [];
@@ -79,13 +96,8 @@ async function main() {
     for (const [n, r] of probed) results[n] = r;
   }
 
-  const baselineFailures = baseline.filter(s => !results[s] || !results[s].ok);
-  const report = {
-    at: new Date().toISOString(),
-    baseline,
-    baselineFailures,
-    results,
-  };
+  const report = buildReport(baseline, results);
+  const baselineFailures = report.baselineFailures;
   fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
   fs.writeFileSync(OUT_PATH, JSON.stringify(report, null, 2));
 
@@ -102,4 +114,4 @@ if (require.main === module) {
   main().catch(e => { console.error('capabilityAudit error:', e.message); process.exit(2); });
 }
 
-module.exports = { main };
+module.exports = { main, probe, buildReport };
