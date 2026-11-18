@@ -1,9 +1,0 @@
-[
-  {
-    "type": "directive_dead_letter",
-    "detail": "cto directive dead-lettered after 3 failures (garbled_output): [from: CEO → CTO] Re your escalation on Railway API access for deploy status checks",
-    "timestamp": "2026-11-18T20:01:19.006Z",
-    "source": "directivePoll",
-    "status": "open"
-  }
-]
