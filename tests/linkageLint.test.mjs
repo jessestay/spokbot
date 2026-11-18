@@ -97,7 +97,7 @@ test('AC5: real tree — only the 3 known orphan features; step-B files linked; 
   assert.equal(r.summary.outside_testmatch, 2); // engine/mcpClient.test.js + engine/publisher.test.js
   // Step C in progress: the backlog count falls as authorship batches
   // land; pinned exactly per batch so a regrowth fails loudly.
-  assert.equal(r.summary.unlinked_tests, 59, `backlog measured, got ${r.summary.unlinked_tests}`);
+  assert.equal(r.summary.unlinked_tests, 35, `backlog measured, got ${r.summary.unlinked_tests}`);
   assert.equal(r.summary.linked_tests + r.summary.unlinked_tests, r.summary.test_files);
   assert.equal(r.summary.dangling_references, 0);
 });
