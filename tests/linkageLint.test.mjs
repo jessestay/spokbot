@@ -95,7 +95,9 @@ test('AC5: real tree — only the 3 known orphan features; step-B files linked; 
     'tests/storyLint.test.mjs', 'tests/userStoriesRegistry.test.mjs', 'tests/dockerInstall.test.mjs',
   ]) assert.ok(!unlinkedTests.has(p), `${p} should be linked`);
   assert.equal(r.summary.outside_testmatch, 2); // engine/mcpClient.test.js + engine/publisher.test.js
-  assert.ok(r.summary.unlinked_tests > 100, `backlog measured, got ${r.summary.unlinked_tests}`);
+  // Step C in progress: the backlog count falls as authorship batches
+  // land; pinned exactly per batch so a regrowth fails loudly.
+  assert.equal(r.summary.unlinked_tests, 97, `backlog measured, got ${r.summary.unlinked_tests}`);
   assert.equal(r.summary.linked_tests + r.summary.unlinked_tests, r.summary.test_files);
   assert.equal(r.summary.dangling_references, 0);
 });
