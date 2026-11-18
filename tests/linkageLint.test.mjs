@@ -77,14 +77,10 @@ test('engine-root test files are classified outside jest testMatch (warning, dis
 });
 
 // ── the real tree (AC5) ─────────────────────────────────────────────
-test('AC5: real tree — only the 3 known orphan features; step-B files linked; backlog measured', () => {
+test('AC5: real tree — step C complete: zero unlinked features, zero unlinked tests (amended 2026-11-18)', () => {
   const r = lintLinkage({ registryPath: FIXTURE, scanRoot: SA_ROOT, frameworkRoot: FW_ROOT });
   const unlinkedFeatures = r.files.features.filter(f => f.linked_by.length === 0).map(f => f.path).sort();
-  assert.deepEqual(unlinkedFeatures, [
-    'engine/autonomous-schedule.feature',
-    'engine/pm-breakdown.feature',
-    'engine/vikunja-supervision.feature',
-  ]);
+  assert.deepEqual(unlinkedFeatures, []);
   const unlinkedTests = new Set(r.files.tests.filter(f => f.linked_by.length === 0).map(f => f.path));
   for (const p of [
     'engine/tests/us-110-content-batch.test.js', 'engine/tests/us-113-social-publishing.test.js',
@@ -95,9 +91,10 @@ test('AC5: real tree — only the 3 known orphan features; step-B files linked; 
     'tests/storyLint.test.mjs', 'tests/userStoriesRegistry.test.mjs', 'tests/dockerInstall.test.mjs',
   ]) assert.ok(!unlinkedTests.has(p), `${p} should be linked`);
   assert.equal(r.summary.outside_testmatch, 2); // engine/mcpClient.test.js + engine/publisher.test.js
-  // Step C in progress: the backlog count falls as authorship batches
-  // land; pinned exactly per batch so a regrowth fails loudly.
-  assert.equal(r.summary.unlinked_tests, 3, `backlog measured, got ${r.summary.unlinked_tests}`);
+  // Step C complete (2026-11-18): every test file in the tree is
+  // story-linked. Any new unlinked file fails this test loudly —
+  // that is the anti-regrowth property the lint exists for.
+  assert.equal(r.summary.unlinked_tests, 0, `backlog measured, got ${r.summary.unlinked_tests}`);
   assert.equal(r.summary.linked_tests + r.summary.unlinked_tests, r.summary.test_files);
   assert.equal(r.summary.dangling_references, 0);
 });

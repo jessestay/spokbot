@@ -49,11 +49,17 @@ runner gap stays visible.
    line or by a framework story document, When the linkage lint
    runs, Then the file is reported linked via that source even when
    no registry story references it directly.
-5. Given the framework tree (150 test files, 24 feature files) and
-   the fixture registry, When the linkage lint runs, Then the only
-   unlinked feature files are the 3 known orphans
-   (autonomous-schedule, pm-breakdown, vikunja-supervision), every
-   step-B suite and feature is linked, the 2 engine-root test files
-   are classified as outside jest's testMatch, and the unlinked
-   test-file count is the measured step-C backlog (over 100) with
-   linked + unlinked exactly equal to the total test files present.
+5. Given the framework tree and the fixture registry, When the
+   linkage lint runs, Then every step-B suite and feature is
+   linked, the 2 engine-root test files are classified as outside
+   jest's testMatch, and linked + unlinked exactly equal the total
+   test files present.
+   **Amended 2026-11-18 (step C completion):** as written, this
+   criterion pinned the pre-authorship measurement (158 test files,
+   the 3 orphaned features unlinked, an unlinked backlog over 100).
+   The step-C authorship program (US-FW-008…US-FW-031) has now
+   linked every file: the lint measures 158/158 test files and
+   24/24 feature files linked, 0 unlinked, 0 dangling. The AC5 test
+   now pins that completed state, so any future unlinked file fails
+   loudly — the anti-regrowth property this story exists for. The
+   original wording is preserved in git history (commit 6ec2fa3).
