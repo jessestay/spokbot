@@ -1,0 +1,38 @@
+// Framework fixture registry (F12 step B/C fixture) — generated from
+// the pristine production baseline by tests/fixtures/build-fixture.mjs.
+// Pins the two backfill transformations the fixture exists to carry:
+// the step-B references (21 of 23 stories now BDD+TDD; US-120/US-121
+// stay empty per the absence findings) and the US-112/US-113
+// criterion repairs (compressed Given/Then criteria gain their
+// missing When). The production registry itself is untouched; it
+// receives the same repairs at its first post-cutover edit.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { lintRegistry } = require('../slack-agents/engine/storyLint.js');
+
+const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'user-stories.fixture.json');
+const RESOLVE_ROOT = path.join(import.meta.dirname, '..', 'slack-agents');
+const report = lintRegistry(FIXTURE, { resolveRoot: RESOLVE_ROOT });
+
+test('fixture registry lints with zero errors — both criterion repairs hold, no dangling refs', () => {
+  assert.equal(report.errors.length, 0, JSON.stringify(report.errors, null, 2));
+  assert.equal(report.summary.dangling_references, 0);
+  assert.equal(report.summary.stringified_fields, 0);
+});
+
+test('step-B references: 21 stories carry BDD+TDD; only US-120 and US-121 remain untested', () => {
+  assert.equal(report.summary.total, 23);
+  assert.equal(report.summary.with_both, 21);
+  assert.equal(report.summary.neither, 2);
+  const neither = report.stories.filter(s => s.bdd_count === 0 && s.tdd_count === 0).map(s => s.id);
+  assert.deepEqual(neither.sort(), ['US-120', 'US-121']);
+});
+
+test('lifecycle state mirrors production truth: all 23 in-progress, 21 now stale-flagged', () => {
+  assert.deepEqual(report.summary.by_status, { 'in-progress': 23 });
+  assert.equal(report.summary.stale_in_progress, 21);
+});
