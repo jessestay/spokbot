@@ -1,0 +1,67 @@
+# Spokbot one-command install (draft — US-FW-005).
+#   cp slack-agents/.env.example slack-agents/.env   # fill in tokens
+#   mkdir -p instance
+#   docker compose up -d
+# See the README section "Run with Docker (one command)" for the full
+# walkthrough, including the one-time Vikunja token step.
+services:
+  engine:
+    build: .
+    env_file:
+      - slack-agents/.env
+    environment:
+      SPOKBOT_INSTANCE_DIR: /instance
+      SPOKBOT_STATE_DIR: /state
+      # The token itself stays in slack-agents/.env (VIKUNJA_TOKEN);
+      # only the URL is wiring, so it lives here.
+      VIKUNJA_URL: http://vikunja:3456/api/v1/
+    volumes:
+      - ./instance:/instance
+      - spokbot-state:/state
+    depends_on:
+      - vikunja
+      - gateway
+    restart: unless-stopped
+
+  gateway:
+    # Self-hosted LiteLLM proxy (OpenAI-compatible) on :4000,
+    # configured by the committed gateway/litellm_config.yaml.
+    # Provider keys are read from the gateway config / environment —
+    # never baked into this file.
+    image: ghcr.io/berriai/litellm:main-latest
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./gateway/litellm_config.yaml:/app/config.yaml:ro
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+
+  vikunja:
+    # The task board the engine works from. On first run, open
+    # http://localhost:3456, create the owner account and an API
+    # token, put the token in slack-agents/.env as VIKUNJA_TOKEN,
+    # then `docker compose restart engine`.
+    image: vikunja/vikunja:latest
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: http://localhost:3456/
+    volumes:
+      - vikunja-data:/app/vikunja/files
+    ports:
+      - "3456:3456"
+    restart: unless-stopped
+
+  ollama:
+    # Optional local model server for the local-first routing
+    # profile. Start with: docker compose --profile local-models up -d
+    image: ollama/ollama:latest
+    profiles: ["local-models"]
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+
+volumes:
+  spokbot-state:
+  vikunja-data:
+  ollama-data:

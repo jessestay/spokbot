@@ -75,6 +75,40 @@ npm run start:slack
 
 > The GitHub repo still carries its original name (`multiagentcommsframework`); the rename to `spokbot` is planned for Phase 1 — see `docs/REPO-RENAME-READINESS.md` for why it is deliberately sequenced, and what it will touch.
 
+### Run with Docker (one command)
+
+The Compose stack runs the same three pieces production runs — the
+**engine** (`slack-agents/engine/runStandalone.js`), the **gateway**
+(a self-hosted LiteLLM proxy on port 4000, configured by
+`gateway/litellm_config.yaml`), and **vikunja**, the task board the
+engine works from (port 3456) — plus your **instance** directory,
+mounted from `./instance` so your personas, config, and data live
+outside the image and survive rebuilds.
+
+```bash
+cp slack-agents/.env.example slack-agents/.env   # fill in SLACK_BOT_TOKEN and your model keys
+mkdir -p instance
+docker compose up -d
+```
+
+One first-run step remains: open vikunja at
+<http://localhost:3456>, create the owner account and an API token,
+put the token in `slack-agents/.env` as `VIKUNJA_TOKEN`, then run
+`docker compose restart engine`. Until then the engine container
+stays up and logs exactly what is unconfigured — nothing fails
+silently. Secrets come only from `slack-agents/.env`; no credential
+is ever baked into the image or the Compose file.
+
+For local models, add the optional Ollama service:
+`docker compose --profile local-models up -d` (port 11434), matching
+the staged local-first routing profile.
+
+> Status: this install path is a reviewed draft (story US-FW-005).
+> The Compose file is covered by structural smoke tests
+> (`tests/dockerInstall.test.mjs`); a live end-to-end
+> `docker compose up` verification is part of the Step 7 release
+> gate, not yet claimed here.
+
 ### Add to Cursor / Claude Code / Claude Desktop
 
 ```bash
