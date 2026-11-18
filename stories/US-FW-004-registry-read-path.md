@@ -9,6 +9,8 @@ covered story as uncovered.
 
 **Difficulty:** 5 points.
 
+**Tests:** `tests/userStoriesRegistry.test.mjs` (node:test, dependency-free).
+
 **Background — root cause, established by inspection 2026-11-18:**
 Every programmatic reader of the registry in the tree parses it
 correctly: `userStories.loadStories()` (consumed by

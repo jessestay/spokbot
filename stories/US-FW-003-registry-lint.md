@@ -10,6 +10,8 @@ prose reading of a JSON file through a text tool.
 
 **Difficulty:** 3 points.
 
+**Tests:** `tests/storyLint.test.mjs` (node:test, dependency-free).
+
 **Background:** The production registry stores `acceptance_criteria`,
 `bdd_tests`, and `tdd_tests` as proper JSON arrays (verified by direct
 parse of the baseline snapshot, 2026-11-17/18: 23 stories, 12 with

@@ -9,6 +9,8 @@ after the backfill.
 
 **Difficulty:** 3 points.
 
+**Tests:** `tests/linkageLint.test.mjs` and `tests/fixtureRegistry.test.mjs` (node:test, dependency-free).
+
 **Background:** The F12 backfill plan (step C) found only 15 of 145
 test files referenced by any story and 3 feature files referenced by
 none (`autonomous-schedule.feature`, `pm-breakdown.feature`,

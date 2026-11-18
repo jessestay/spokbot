@@ -9,6 +9,8 @@ image, and fails legibly when I have not configured it yet.
 
 **Difficulty:** 5 points.
 
+**Tests:** `tests/dockerInstall.test.mjs` (node:test, dependency-free).
+
 **Background:** Step 7 of the Phase 1 plan includes a Docker Compose
 one-command install. This story covers the ungated drafting parts
 only: the compose file, the Dockerfile, and the README section. It

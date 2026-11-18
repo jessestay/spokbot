@@ -10,6 +10,8 @@ same.
 
 **Difficulty:** 3 points.
 
+**Tests:** `tests/storyLintLifecycle.test.mjs` (node:test, dependency-free).
+
 **Background:** The F12 backfill plan (step A.3, second half) pairs
 the writer guard (landed as US-FW-004) with a status-lifecycle rule:
 a story may move to `done` only when its referenced suites pass. The

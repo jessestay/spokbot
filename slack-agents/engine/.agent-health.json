@@ -1,0 +1,22 @@
+{
+  "cto": {
+    "agentId": "cto",
+    "directivesReceived": 8,
+    "directivesCompleted": 0,
+    "directivesFailed": 0,
+    "lastActivity": "2026-11-18T20:01:49.206Z",
+    "consecutiveFailures": 0,
+    "status": "unknown",
+    "lastChecked": "2026-11-18T20:01:49.206Z"
+  },
+  "cmo": {
+    "agentId": "cmo",
+    "directivesReceived": 4,
+    "directivesCompleted": 0,
+    "directivesFailed": 2,
+    "lastActivity": "2026-11-18T20:01:49.136Z",
+    "consecutiveFailures": 2,
+    "status": "degraded",
+    "lastChecked": "2026-11-18T20:01:49.136Z"
+  }
+}
