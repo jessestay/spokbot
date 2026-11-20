@@ -76,8 +76,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 ### Run the Slack Bot
 
 ```bash
-git clone https://github.com/jessestay/multiagentcommsframework.git
-cd multiagentcommsframework/slack-agents
+git clone https://github.com/jessestay/spokbot.git
+cd spokbot/slack-agents
 cp .env.example .env   # fill in SLACK_BOT_TOKEN, SLACK_APP_TOKEN, and your model keys
 npm ci
 npm start              # node index.js — the Slack app (Socket Mode)
@@ -86,7 +86,7 @@ npm start              # node index.js — the Slack app (Socket Mode)
 The standalone engine loop (what production and the Docker image
 run) is `node engine/runStandalone.js` from the same directory.
 
-> The GitHub repo still carries its original name (`multiagentcommsframework`); the rename to `spokbot` is sequenced after the credential history purge — see the Roadmap below.
+> The GitHub repo was renamed from `multiagentcommsframework` to `spokbot` on 2026-11-19 (Step 6), after the credential history purge completed and verified; the old URL redirects here.
 
 ### Run with Docker (one command)
 
@@ -215,9 +215,6 @@ Built-and-verified is claimed only for what is above. These are
 planned, in deliberate order, and labeled as roadmap until they
 ship with tests:
 
-- **Repo rename** — `multiagentcommsframework` → `spokbot`,
-  sequenced after the public history credential purge completes
-  and verifies.
 - **Promotion** — public launch is held until the kernel
   verification program (see the definition spec) reports green
   across the board.
