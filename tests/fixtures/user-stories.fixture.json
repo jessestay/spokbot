@@ -632,7 +632,9 @@
       "bdd_tests": [
         "engine/pm-breakdown.feature"
       ],
-      "tdd_tests": [],
+      "tdd_tests": [
+        "engine/tests/pm-breakdown.test.js"
+      ],
       "status": "in-progress",
       "sprint_id": null,
       "created_at": "2026-11-18T00:00:00.000Z",

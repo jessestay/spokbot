@@ -9,7 +9,7 @@ gateway failure surfaces as a classified health state, not a hang.
 
 **Difficulty:** 5 points.
 
-**Tests:** `engine/tests/modelRouter.test.js`, `engine/tests/kernel-p1-chain.test.js`, `engine/tests/litellm-fallback.test.js`, `engine/tests/kernel-breaker-litellm.test.js`, `engine/tests/kernel-p1-litellm-route.test.js`, `engine/tests/kernel-resilience-litellm.test.js`, and `engine/tests/llm-canary.test.js` (jest).
+**Tests:** `engine/tests/modelRouter.test.js`, `engine/tests/kernel-p1-chain.test.js`, `engine/tests/litellm-fallback.test.js`, `engine/tests/kernel-breaker-litellm.test.js`, `engine/tests/kernel-p1-litellm-route.test.js`, `engine/tests/kernel-resilience-litellm.test.js`, and `engine/tests/llm-canary.test.js` (jest); plus `tests/gatewayConfig.test.mjs` (framework node:test, Step D: the gateway/ artifacts themselves — litellm_config.yaml parses, carries no literal secrets, its fallback chain is referentially intact with the documented budget-first edges, the local-only groups stay local, and local-canary.sh probes only defined groups with its key sourced from gateway.env; 8 tests. A live routing smoke against a running gateway remains deployment-side: LiteLLM and the model backends are not part of a framework tree).
 
 **Background:** F12 step C (story-linking). Spokbot's LLM-agnostic
 claim lives here: `models.yaml` declares per-tier chains (the smart

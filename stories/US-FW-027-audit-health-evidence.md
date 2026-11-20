@@ -37,6 +37,22 @@ links it so the defect stays measured, and fixing the load failure
 is its own follow-up, not a precondition for linkage.** Criteria
 are derived from the suites' assertions; no suite was rewritten.
 
+**Step D update (2026-11-19): the load failure is FIXED.** Cause:
+the suite hard-read `hands/grants.json` at module load, but the
+framework tree deliberately carries no live grants (US-FW-001
+AC6) — Step 3 parameterization shipped `hands/grants.example.json`
+instead, and the suite was never updated. Fix, in the working
+copy: `utils/mcpTools.loadGrants` now resolves live grants first
+and falls back to the shipped example (the tree's instance-first /
+framework-default doctrine; deployed trees unaffected, neither
+file still fails soft to no grants), and the suite resolves the
+same way instead of hard-reading the instance file. Verified:
+the suite loads and passes 19/19 in the framework tree, and the
+neighboring mcpTools consumers (kernel-p2-mcp, us-116) still
+pass 10/10. One semantic change for CEO review: a deployed tree
+whose grants.json goes missing now reads the shipped example
+baseline instead of no grants at all.
+
 **Acceptance criteria:**
 
 1. Given the grants defaults, When the capability baseline is

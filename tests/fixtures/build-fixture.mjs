@@ -28,6 +28,14 @@
 //      a reference. The production registry receives these stories
 //      at the same first post-cutover edit; `nextId` is untouched
 //      (it sequences the US-1xx series, not US-FW ids).
+//   4. Step-D TDD closure (2026-11-19): US-FW-031's missing suite
+//      now exists (engine/tests/pm-breakdown.test.js — 26 tests
+//      pinning ceoToPm routing/shape and pmBreakdown's gateway
+//      prompt/parse behavior), so the story gains its TDD reference
+//      and the BDD-only gap recorded in (3) is closed. Two of the
+//      story's criteria legs remain unimplemented in the component
+//      (Vikunja subtask writes; clarifying questions) — the suite
+//      records that in its header instead of inventing coverage.
 //
 // Usage: node tests/fixtures/build-fixture.mjs
 import fs from 'node:fs';
@@ -128,6 +136,9 @@ for (const s of STEP_C_STORIES) {
   if (byId[s.id]) throw new Error(`${s.id} already exists in the baseline registry`);
   stories.push(s);
 }
+
+// Step-D transformation (4): close US-FW-031's recorded TDD gap.
+stories.find(s => s.id === 'US-FW-031').tdd_tests = ['engine/tests/pm-breakdown.test.js'];
 
 const out = Array.isArray(data) ? stories : { ...data, stories };
 fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n');
