@@ -33,6 +33,24 @@ first suite pins the scripts' contracts statically; parameterizing
 the supervision paths (and with it, functional sandbox runs) is a
 follow-up story, not claimed here.
 
+**Step 6/7 scoping note (2026-11-19) — parameterization follow-up
+assessed, NOT implemented here:** the hardcoded absolutes are all
+the old production layout (`/home/ubuntu/workspace/macf/…`, 17
+sites across run.sh + 7 check scripts). It is not the
+instancePaths pattern mechanically — that is a JS module; this
+layer is bash/python with no shared config loader — and these
+scripts are copies of the HELD production supervision layer
+(Step 5 disposition: held deliberately, so the verification gate's
+ruler does not move mid-measurement). Several absolutes are
+semantically production-pointing (the engine log path, the
+engine-home HOME): misparameterizing them blinds the watchdog,
+the failure class this story exists to prevent. Scoped finding
+recorded in the Step 6/7 report: the safe shape is a follow-up
+story adding env-first root resolution with the current
+production paths as defaults (zero behavior change unset), pins
+that default-equals-current in this suite, and lands together
+with the held-layer deployment decision — not before it.
+
 **Acceptance criteria:**
 
 1. Given the unit inventory, When it is parsed, Then every entry

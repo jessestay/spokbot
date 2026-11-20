@@ -197,6 +197,19 @@ async function unassignTask(agentId, taskId, userId) {
   return request(agentId, `/tasks/${taskId}/assignees/${userId}`, { method: 'DELETE' });
 }
 
+// ─── Task relations (subtasks) ─────────────────────────────────────────────
+// Vikunja models a subtask as a relation on the PARENT task:
+// PUT /tasks/{id}/relations { other_task_id, relation_kind: 'subtask' }.
+// (US-FW-031 AC1: the PM writes breakdown stories as subtasks of the
+// requirement task — engine/pm-breakdown.js writeStoriesToVikunja.)
+async function addTaskRelation(agentId, taskId, otherTaskId, relationKind = 'subtask') {
+  if (!taskId || !otherTaskId) throw new Error('addTaskRelation requires taskId and otherTaskId');
+  return request(agentId, `/tasks/${taskId}/relations`, {
+    method: 'PUT',
+    body: { other_task_id: otherTaskId, relation_kind: relationKind },
+  });
+}
+
 // ─── Comments ────────────────────────────────────────────────────────────────
 async function addComment(agentId, taskId, comment) {
   return request(agentId, `/tasks/${taskId}/comments`, { method: 'PUT', body: { comment } });
@@ -218,5 +231,6 @@ module.exports = {
   listTasks,
   assignTask,
   unassignTask,
+  addTaskRelation,
   addComment,
 };

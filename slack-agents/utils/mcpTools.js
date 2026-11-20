@@ -20,17 +20,50 @@ const fs = require('fs');
 const path = require('path');
 
 const GRANTS_PATH = path.join(__dirname, '..', '..', 'hands', 'grants.json');
+const GRANTS_EXAMPLE_PATH = path.join(__dirname, '..', '..', 'hands', 'grants.example.json');
 const FAILURE_BACKOFF_MS = 60000;
 
 const discoveryCache = new Map(); // server -> { tools: [...], at }
 const failureCache = new Map(); // server -> failedAt
 
+let grantsFallbackWarned = false;
+
 function loadGrants() {
+  // Resolution follows the tree's instance-first / framework-default
+  // doctrine (utils/instancePaths.js configPath): the live instance
+  // grants (hands/grants.json, placed at deploy time) win; when they
+  // are absent — a bare framework tree, which by design carries no
+  // live grants (US-FW-001 AC6) — the shipped default
+  // hands/grants.example.json applies, so the capability baseline
+  // Jesse ordered (Oct 24, 2026: every agent inherits it by default)
+  // holds in the framework tree too instead of silently reading as
+  // "no grants at all". Deployed trees are unaffected: grants.json
+  // takes precedence whenever it exists. If neither file parses,
+  // fail soft to no grants, as before.
+  //
+  // The fallback is LOUD (Step 6/7 follow-up to Step D, CEO review):
+  // in a DEPLOYED tree a missing grants.json is a deployment defect —
+  // the instance's real role grants are not being applied — so the
+  // first fallback per process raises a console.error naming the
+  // defect. Once per process, not per call: loadGrants runs on every
+  // grant check and a per-call warning would flood the engine log.
   try {
     return JSON.parse(fs.readFileSync(GRANTS_PATH, 'utf8'));
-  } catch {
-    return { roles: {}, servers: {}, defaults: {} };
-  }
+  } catch { /* fall through to the shipped example */ }
+  try {
+    const example = JSON.parse(fs.readFileSync(GRANTS_EXAMPLE_PATH, 'utf8'));
+    if (!grantsFallbackWarned) {
+      grantsFallbackWarned = true;
+      console.error(
+        '[mcpTools] WARNING: hands/grants.json is MISSING — falling back to ' +
+        'hands/grants.example.json (shipped framework defaults). In a deployed ' +
+        'tree this is a DEPLOYMENT DEFECT: instance role grants are NOT being ' +
+        `applied. Expected live grants at: ${GRANTS_PATH}`
+      );
+    }
+    return example;
+  } catch { /* fall through to the fail-soft shape */ }
+  return { roles: {}, servers: {}, defaults: {} };
 }
 
 function grantedServers(agentId) {
@@ -110,4 +143,4 @@ async function buildMcpToolDefs(agentId) {
   return defs;
 }
 
-module.exports = { buildMcpToolDefs, grantedServers, mcpBudgetFor, loadGrants, _discoveryCache: discoveryCache };
+module.exports = { buildMcpToolDefs, grantedServers, mcpBudgetFor, loadGrants, _discoveryCache: discoveryCache, _resetGrantsFallbackWarning: () => { grantsFallbackWarned = false; } };

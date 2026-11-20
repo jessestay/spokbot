@@ -94,11 +94,142 @@ Example:
   if (!jsonMatch) {
     throw new Error('PM could not produce valid stories: ' + response.substring(0, 200));
   }
-  
+
   return JSON.parse(jsonMatch[0]);
 }
 
-module.exports = { pmBreakdown, callGateway };
+// ── US-FW-031 legs implemented in Step 6/7 (were recorded as missing ──
+// at Step D): AC1's Vikunja-subtask write and AC3's clarifying
+// questions. processRequirement() is the PM's processing entry point
+// that ties ceoToPm → gaps → breakdown → board together.
+
+/**
+ * AC3 gap detection. A requirement is ambiguous when the PM has
+ * nothing to derive testable acceptance criteria from: no concrete
+ * description (scope) AND no explicit acceptance list. Either one
+ * alone is enough to proceed — the AC1 feature scenario carries only
+ * a description, and its stories (with criteria) are produced.
+ * @param {Object} req - structured requirement from ceoToPm()
+ * @returns {Array<{field, missing, question}>} - empty when processable
+ */
+function detectGaps(req) {
+  const gaps = [];
+  const hasDescription = typeof req.description === 'string' && req.description.trim().length > 0;
+  const hasAcceptance = Array.isArray(req.acceptance) && req.acceptance.length > 0;
+  if (!hasDescription && !hasAcceptance) {
+    gaps.push({
+      field: 'description',
+      missing: 'requirement description (scope)',
+      question: `What should "${req.title}" actually produce? The requirement arrived with no description, so the PM has no scope to break into stories.`,
+    });
+    gaps.push({
+      field: 'acceptance',
+      missing: 'acceptance criteria',
+      question: `What acceptance criteria define "done" for "${req.title}"? None were provided and none can be derived without a description.`,
+    });
+  }
+  return gaps;
+}
+
+/**
+ * The clarifying questions for a gapped requirement, one per gap.
+ */
+function buildClarifyingQuestions(req, gaps) {
+  return gaps.map((g) => g.question);
+}
+
+/**
+ * AC1 board write: create the requirement as a parent task in the
+ * target project, then each story as a task linked to it with a
+ * 'subtask' relation (utils/vikunja addTaskRelation).
+ * @param {Object} req - structured requirement from ceoToPm()
+ * @param {Array} stories - stories from pmBreakdown()
+ * @param {Object} [opts] - { vikunja, projectId, agentId }
+ *   projectId falls back to the VIKUNJA_PM_PROJECT_ID env var; with
+ *   neither, this throws — a board write with no named board is a
+ *   configuration defect and must not fail silently.
+ * @returns {Promise<{projectId, parentTaskId, subtaskIds}>}
+ */
+async function writeStoriesToVikunja(req, stories, opts = {}) {
+  const vikunja = opts.vikunja || require('../utils/vikunja');
+  const agentId = opts.agentId || 'execpm';
+  const rawProject = opts.projectId != null ? opts.projectId : process.env.VIKUNJA_PM_PROJECT_ID;
+  const projectId = rawProject != null && rawProject !== '' ? Number(rawProject) : null;
+  if (!projectId) {
+    throw new Error('writeStoriesToVikunja requires a projectId (opts.projectId or VIKUNJA_PM_PROJECT_ID env)');
+  }
+  const priority = Math.min(5, Math.max(0, req.priority != null ? req.priority : 3));
+
+  const parent = await vikunja.createTask(agentId, projectId, {
+    title: req.title,
+    description: req.description || '',
+    priority,
+    dueDate: req.deadline || null,
+  });
+
+  const subtaskIds = [];
+  for (const story of stories) {
+    const lines = [];
+    if (story.story) lines.push(story.story);
+    if (Array.isArray(story.acceptance) && story.acceptance.length > 0) {
+      lines.push('', 'Acceptance criteria:', ...story.acceptance);
+    }
+    if (story.assignTo) lines.push('', `Assigned to: ${story.assignTo}`);
+    const task = await vikunja.createTask(agentId, projectId, {
+      title: story.title,
+      description: lines.join('\n'),
+      priority,
+    });
+    await vikunja.addTaskRelation(agentId, parent.id, task.id, 'subtask');
+    subtaskIds.push(task.id);
+  }
+
+  return { projectId, parentTaskId: parent.id, subtaskIds };
+}
+
+/**
+ * The PM processes a structured requirement end to end (US-FW-031):
+ * - Gapped requirement (AC3): the clarifying questions are posted to
+ *   the CEO via deps.askCeo and NO stories are created — the result
+ *   is { status: 'awaiting-ceo-clarification', gaps, questions,
+ *   stories: [] } and processing resumes only when the CEO responds
+ *   (a later processRequirement call on the completed requirement).
+ *   askCeo has no default: this module holds no Slack client, and an
+ *   unwired caller must fail loudly rather than drop the questions.
+ * - Processable requirement: stories are produced via deps.breakdown
+ *   (default: pmBreakdown, the gateway) and, when Vikunja is
+ *   configured, written to the board as subtasks (AC1). When Vikunja
+ *   is not configured the stories still return, with vikunja: null.
+ * @param {Object} req - structured requirement from ceoToPm()
+ * @param {Object} [deps] - { askCeo, breakdown, vikunja, projectId, agentId }
+ */
+async function processRequirement(req, deps = {}) {
+  const gaps = detectGaps(req);
+  if (gaps.length > 0) {
+    const questions = buildClarifyingQuestions(req, gaps);
+    if (typeof deps.askCeo !== 'function') {
+      throw new Error('processRequirement: no askCeo channel wired — pass deps.askCeo to post clarifying questions to the CEO');
+    }
+    await deps.askCeo(questions, req);
+    return { status: 'awaiting-ceo-clarification', requirement: req, gaps, questions, stories: [] };
+  }
+
+  const breakdown = deps.breakdown || pmBreakdown;
+  const stories = await breakdown(req);
+
+  const vikunja = deps.vikunja || require('../utils/vikunja');
+  let vikunjaReceipt = null;
+  if (vikunja.isConfigured()) {
+    vikunjaReceipt = await writeStoriesToVikunja(req, stories, {
+      vikunja,
+      projectId: deps.projectId,
+      agentId: deps.agentId,
+    });
+  }
+  return { status: 'stories-created', requirement: req, stories, vikunja: vikunjaReceipt };
+}
+
+module.exports = { pmBreakdown, callGateway, detectGaps, buildClarifyingQuestions, writeStoriesToVikunja, processRequirement };
 
 // TDD: structural tests (run without LLM)
 if (require.main === module) {
