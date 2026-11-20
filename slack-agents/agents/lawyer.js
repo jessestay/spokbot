@@ -50,7 +50,7 @@ Monthly legal checkup for Jesse Stay — ${new Date().toLocaleDateString('en-US'
 
 Jesse's business context:
 - transkrybe.com: SaaS music transcription product (collecting user audio/data)
-- MultiAgentCommsFramework (MACF): proprietary software framework he's building
+- Spokbot (formerly MultiAgentCommsFramework / MACF): open-source software framework he's building
 - Self-employed/founder with social media consulting history
 - Exploring executive employment (reviewing offer letters, NDAs)
 
