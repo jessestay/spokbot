@@ -104,3 +104,81 @@ test('AC1+AC5: README Docker section names the same steps, services, and command
   assert.ok(fs.existsSync(path.join(ROOT, 'slack-agents', '.env.example')),
     'the .env.example the README names must exist');
 });
+
+test('AC6: vikunja first-run volume ownership is fixed by an init service (Step 7 live finding)', (t) => {
+  const doc = parseCompose(t);
+  if (!doc) return;
+  // The vikunja image runs as uid 1000 with no root entrypoint, and a
+  // fresh named volume is root-owned: without the chown, vikunja
+  // crash-loops on storage permission denied (verified live).
+  const init = doc.services['vikunja-init'];
+  assert.ok(init, 'a vikunja-init service must exist');
+  const cmd = (init.command || []).map(String).join(' ');
+  assert.match(cmd, /chown/, 'vikunja-init must chown the files volume');
+  assert.match(cmd, /1000/, 'vikunja-init must chown to the vikunja uid (1000)');
+  assert.match(cmd, /\/db/, 'vikunja-init must also chown the SQLite /db volume (second live finding)');
+  const vols = (init.volumes || []).map(String);
+  assert.ok(vols.some(v => v.startsWith('vikunja-data:')), 'vikunja-init must mount the vikunja-data volume');
+  assert.ok(vols.some(v => v.startsWith('vikunja-db:')), 'vikunja-init must mount the vikunja-db volume');
+  const vkVols = (doc.services.vikunja.volumes || []).map(String);
+  assert.ok(vkVols.some(v => v.startsWith('vikunja-db:') && v.includes('/db')),
+    'vikunja must mount a volume at /db for its SQLite database');
+  const dep = (doc.services.vikunja.depends_on || {})['vikunja-init'];
+  assert.ok(dep && dep.condition === 'service_completed_successfully',
+    'vikunja must wait for vikunja-init to complete successfully');
+});
+
+test('AC8: the gateway receives the master key from the stack secrets file (Step 7 live finding)', (t) => {
+  const doc = parseCompose(t);
+  if (!doc) return;
+  // Current LiteLLM refuses to boot with no master key ("refused
+  // to start: no master key is set"). The draft mounted only the
+  // config and wired no environment, so the gateway crash-looped
+  // (verified live). The key must arrive via the one secrets file
+  // the README names, and the example must tell the operator to
+  // set it.
+  const gw = doc.services.gateway;
+  const envFiles = (gw.env_file || []).map(e => typeof e === 'string' ? e : e.path);
+  assert.ok(envFiles.some(f => String(f).endsWith('slack-agents/.env')),
+    'gateway must read slack-agents/.env for LITELLM_MASTER_KEY');
+  const example = fs.readFileSync(path.join(ROOT, 'slack-agents', '.env.example'), 'utf8');
+  assert.match(example, /^LITELLM_MASTER_KEY=/m, '.env.example must name LITELLM_MASTER_KEY');
+});
+
+test('AC7: every package production code requires is a declared runtime dependency (Step 7 live finding)', () => {
+  // The image installs with `npm ci --omit=dev`. Production code
+  // (utils/modelRouter.js) required js-yaml, which package.json
+  // never declared — it reached production node_modules only as a
+  // dev-transitive hoist (jest coverage tooling), so the image
+  // crash-looped with MODULE_NOT_FOUND (verified live). Pin the
+  // class: any bare require in production source must be declared
+  // in slack-agents "dependencies".
+  const saRoot = path.join(ROOT, 'slack-agents');
+  const pkg = JSON.parse(fs.readFileSync(path.join(saRoot, 'package.json'), 'utf8'));
+  const declared = new Set(Object.keys(pkg.dependencies || {}));
+  const builtins = new Set(['http', 'https', 'fs', 'path', 'os', 'crypto', 'child_process', 'util',
+    'events', 'stream', 'url', 'querystring', 'zlib', 'net', 'tls', 'readline', 'assert', 'buffer',
+    'process', 'worker_threads', 'perf_hooks', 'async_hooks', 'module', 'tty', 'dns', 'http2',
+    'timers', 'string_decoder', 'vm', 'inspector', 'node:test']);
+  const undeclared = new Set();
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'tests' && e.name !== 'node_modules') walk(p); continue; }
+      if (!e.name.endsWith('.js')) continue;
+      const src = fs.readFileSync(p, 'utf8');
+      for (const m of src.matchAll(/require\(['"]([^'"]+)['"]\)/g)) {
+        const name = m[1];
+        if (name.startsWith('.') || name.startsWith('/') || name.startsWith('node:')) continue;
+        const top = name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0];
+        if (!builtins.has(top) && !declared.has(top)) undeclared.add(top);
+      }
+    }
+  };
+  for (const base of ['utils', 'engine', 'agents']) {
+    const dir = path.join(saRoot, base);
+    if (fs.existsSync(dir)) walk(dir);
+  }
+  assert.deepEqual([...undeclared].sort(), [],
+    'production code requires packages missing from slack-agents dependencies');
+});

@@ -35,6 +35,29 @@ staged local-first routing profile. Secrets come from
 `slack-agents/.env` (copied from the shipped `.env.example`), never
 from the image.
 
+**Live verification (Step 7, 2026-11-19) — the gate item above is
+now CLOSED.** The install was run end-to-end on macf-server in an
+isolated Compose project (unique name, ports remapped off
+production's): all three services boot and answer (gateway
+liveliness 200 + model groups registered, Vikunja UI/API 200,
+engine standalone loop up). The run found three draft defects,
+all fixed in the tree with tests extended to pin them
+(dockerInstall AC6/AC7/AC8): (1) production code required
+`js-yaml` (and axios, https-proxy-agent, @slack/web-api) without
+declaring them — the image's `npm ci --omit=dev` pruned js-yaml
+(it existed only as a dev-transitive hoist) and the engine
+crash-looped; all four are now declared runtime dependencies at
+their lockfile versions. (2) Vikunja's current image runs as uid
+1000 with no root init, so fresh root-owned volumes crash-looped
+it — first the files dir, then its SQLite path /db; a
+`vikunja-init` chown service and a `vikunja-db` volume were
+added. (3) Current LiteLLM refuses to start without a master
+key; the gateway now reads the stack's one secrets file
+(`slack-agents/.env`, which must set `LITELLM_MASTER_KEY` —
+added to `.env.example` and the README steps). Production was
+not touched (engine/gateway PIDs and the Postiz set identical
+before/after; the verify project was torn down with `down -v`).
+
 **Acceptance criteria:**
 
 1. Given a clean checkout, When an operator follows the README's

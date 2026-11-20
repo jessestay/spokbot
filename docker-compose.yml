@@ -30,6 +30,12 @@ services:
     # never baked into this file.
     image: ghcr.io/berriai/litellm:main-latest
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    # The gateway's master key (and any provider keys the config
+    # references via os.environ/) come from the stack's one secrets
+    # file — current LiteLLM refuses to start with no master key
+    # set (found in the Step 7 live verification, 2026-11-19).
+    env_file:
+      - slack-agents/.env
     volumes:
       - ./gateway/litellm_config.yaml:/app/config.yaml:ro
     ports:
@@ -46,9 +52,27 @@ services:
       VIKUNJA_SERVICE_PUBLICURL: http://localhost:3456/
     volumes:
       - vikunja-data:/app/vikunja/files
+      - vikunja-db:/db
     ports:
       - "3456:3456"
+    depends_on:
+      vikunja-init:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  vikunja-init:
+    # The vikunja image runs as uid 1000 with the binary itself as
+    # entrypoint — there is no root init step to fix permissions,
+    # and fresh named volumes are created root-owned, so vikunja
+    # crash-loops: first on the files dir ("storage validation
+    # failed … permission denied"), then on its SQLite path /db
+    # (both found in the Step 7 live verification, 2026-11-19).
+    # Chown both volumes to the app's uid before vikunja starts.
+    image: busybox:latest
+    command: ["chown", "-R", "1000:1000", "/app/vikunja/files", "/db"]
+    volumes:
+      - vikunja-data:/app/vikunja/files
+      - vikunja-db:/db
 
   ollama:
     # Optional local model server for the local-first routing
@@ -64,4 +88,5 @@ services:
 volumes:
   spokbot-state:
   vikunja-data:
+  vikunja-db:
   ollama-data:
