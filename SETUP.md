@@ -115,6 +115,12 @@ answer the same messages and create confusing duplicates:
 
 Only one app should be running against a workspace at a time.
 
+### Direct Messages (DM intake)
+
+If humans should be able to DM the team agent and have the engine pick
+those messages up, there is a second app and one easily missed bot-app
+setting involved — see [docs/slack-dm-intake-setup.md](docs/slack-dm-intake-setup.md).
+
 ---
 
 ## 4. Run Manually (without Docker)
@@ -204,6 +210,9 @@ changes. See the Model Routing section of `ARCHITECTURE.md`.
 
 **Duplicate bot responses**
 - Two Slack apps are running against the same workspace — remove the stale one (§3)
+
+**DMs to the bot never arrive (`restricted_action_read_only_channel`)**
+- The bot app's App Home → Messages Tab setting ("Allow users to send Slash commands and messages from the messages tab") is off, which makes the bot's DM channel read-only for humans — see [docs/slack-dm-intake-setup.md](docs/slack-dm-intake-setup.md)
 
 **Delegation lines visible in messages (`[from: X → Y]`)**
 - Those headers are the engine's internal routing; if they appear in an owner-facing relay, that's a defect — please file an issue with the receipt ID from the message
