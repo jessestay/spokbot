@@ -262,3 +262,130 @@ Acceptance criteria:
 - Given Worf returns `needs-you`, When the owner is notified, Then the notice
   names the exact decision only the owner can make (an authorization change, a
   target to open) — never a request to "just send the password."
+
+---
+
+## Phase 2 slice — The bank vault (named-institution inventory)
+
+Jesse's direction (Dec 1, 2026): build the bank vault in the approved shape —
+**named institutions only, owner-only banking class, the owner verifies each
+entry**. No bank logins, no drive scraping for numbers: the inventory holds
+institution names, account labels, account types, and masked identifiers
+(last-4 only, and only where the owner's own records already state them).
+Where a record states no last-4, the entry says so — the owner's verification
+step on the desktop is what supplies it.
+
+Doctrine (Jesse's clarification, Dec 1, 2026 — see the data-steward skill):
+vaulting is not limited to the owner's own data. Lawful bases: (a) the data
+subject is the owner; (b) the data subject is the owner's **dependent**;
+(c) the data subject has **delegated or consented** (including consent via a
+privacy-policy agreement). Every inventory entry records its basis, and the
+governing law is the **data subject's local law** (recorded as the entry's
+jurisdiction).
+
+### US-DS-13 — Banking inventory model in its own encrypted store — 5 pts
+
+As the data owner, I want my financial institutions recorded as a structured
+inventory in a store that is separate from the login vault and encrypted at
+rest the same way, so that Worf knows what accounts exist without holding a
+single full account number.
+
+Acceptance criteria:
+- Given the inventory store, When it is inspected on disk, Then it is a single
+  age-encrypted file under Worf's state directory — separate from the login
+  vault and from Worf's token file — and no plaintext copy of it exists
+  anywhere on the desktop after setup.
+- Given an inventory entry, When it is read through Worf, Then it carries:
+  entry id, institution name, account label, account type, masked identifier
+  (last-4 or "not yet captured"), basis, jurisdiction, and verification
+  status.
+- Given any entry, When its masked identifier is inspected, Then it is either
+  absent (identifier not yet captured) or exactly 4 digits — a full account
+  number can never be represented in the inventory.
+- Given the inventory is populated, When the source records are re-checked,
+  Then every institution in it is one the owner's own financial records name —
+  named institutions only, nothing discovered by scanning.
+
+### US-DS-14 — Every entry records its vaulting basis and jurisdiction — 3 pts
+
+As the data owner, I want each inventory entry to record why Worf may hold it
+and which jurisdiction's law governs it, so that holding a dependent's or a
+consenting person's data is a recorded legal basis, not an assumption.
+
+Acceptance criteria:
+- Given any inventory entry, When it is listed, Then its `basis` is one of
+  `owner`, `dependent`, or `delegated-consent`, and the data subject is named
+  in the entry.
+- Given an entry whose basis is `delegated-consent`, When it is listed, Then
+  the consent source is named in the entry.
+- Given any inventory entry, When it is listed, Then its `jurisdiction` names
+  the data subject's local jurisdiction (the standing rule: the governing law
+  is the data subject's local law).
+- Given an entry with a missing or empty basis or jurisdiction, When the
+  inventory is written, Then the write is refused (fail closed) — an entry
+  without a recorded basis is never stored.
+
+### US-DS-15 — Inventory access is owner-only, including listing — 3 pts
+
+As the data owner, I want the banking inventory reachable only on
+owner-authenticated requests, so that even the *shape* of my finances (which
+institutions, how many accounts) is information the crew cannot enumerate.
+
+Acceptance criteria:
+- Given a request carrying only the crew token, When it calls
+  `list_inventory`, Then Worf returns `blocked` with reason
+  `owner_only_class` — listing is an owner-only action, not a metadata peek.
+- Given a request carrying the owner token, When it calls `list_inventory`,
+  Then Worf returns `done` with the inventory entries (metadata and masked
+  identifiers only).
+- Given a request with a missing or invalid token, When it calls any
+  inventory action, Then Worf returns `blocked` with reason
+  `unauthenticated`.
+- Given a blocked inventory request, When the audit log is read, Then the
+  entry records the decision with `retrieved: false` — the inventory store
+  was never opened for a blocked request (policy before retrieval).
+
+### US-DS-16 — Owner verification workflow — 5 pts
+
+As the data owner, I want to verify each inventory entry myself — confirming
+it is real and mine, and supplying a masked identifier where my records
+didn't state one — so that the inventory becomes trusted data one deliberate
+confirmation at a time.
+
+Acceptance criteria:
+- Given the inventory is populated from records, When it is first listed,
+  Then every entry's status is `UNVERIFIED`.
+- Given an entry id and an owner-authenticated request, When
+  `verify_inventory_entry` runs, Then the entry's status becomes `VERIFIED`
+  and the verification time is recorded in the entry.
+- Given an entry whose identifier was not yet captured, When the owner
+  verifies it and supplies a last-4, Then the entry records that last-4; a
+  supplied identifier that is not exactly 4 digits is refused with
+  `blocked / invalid_masked_id` and the entry is unchanged.
+- Given an entry that already has a masked identifier, When a verify request
+  supplies a *different* last-4, Then Worf returns `blocked` with reason
+  `identifier_mismatch` and the entry is unchanged — verification confirms,
+  it never silently overwrites.
+- Given a crew-token request, When it calls `verify_inventory_entry`, Then
+  Worf returns `blocked` with reason `owner_only_class`.
+- Given a verify request naming an entry id that does not exist, When it
+  runs, Then Worf returns `blocked` with reason `entry_not_found`.
+
+### US-DS-17 — Audit purity extends to the inventory store — 2 pts
+
+As the data owner, I want the audit-purity guarantee re-proven with the
+banking inventory in place, so that adding a second store cannot quietly
+weaken the guarantee the first store shipped with.
+
+Acceptance criteria:
+- Given the inventory store is populated, When the purity scan runs, Then no
+  entry's masked identifier appears as a standalone token in the audit log or
+  the server log (receipts to the owner may carry masked identifiers; the
+  logs may not).
+- Given the full vault value set, When the purity scan runs after inventory
+  actions have been exercised, Then zero vault values appear in the audit
+  log, the server log, or any captured receipt (the Phase 1 guarantee,
+  re-run with the new store live).
+- Given any inventory action (allowed or blocked), When the audit log is
+  read, Then its entries carry the same metadata field set as every other
+  Worf action — no new payload fields appear.

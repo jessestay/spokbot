@@ -85,8 +85,92 @@ if ((Test-Path $policyFile) -and (Test-Path $commonFile)) {
 
   $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy -Role 'crew' -Key 'EXAMPLE_SITE_LOGIN' -Action 'delete_everything'
   Record 'US-DS-02 unknown action -> blocked unknown_action' ($d.decision -eq 'blocked' -and $d.reason -eq 'unknown_action') "decision=$($d.decision) reason=$($d.reason)"
+
+  # ------------------------------------------------------ bank vault (Phase 2)
+  $fxPolicy2 = ('{ "version": 2, "classes": ["logins","banking","tax-ids","general"], ' +
+                '"ownerOnlyClasses": ["banking","tax-ids"], ' +
+                '"actions": ["presence_check","fill_on_desktop","list_classes","list_inventory","verify_inventory_entry"] }') | ConvertFrom-Json
+
+  $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy2 -Role 'crew' -Key $null -Action 'list_inventory'
+  Record 'US-DS-15 crew + list_inventory -> blocked owner_only_class' ($d.decision -eq 'blocked' -and $d.reason -eq 'owner_only_class' -and $d.class -eq 'banking') "decision=$($d.decision) reason=$($d.reason) class=$($d.class)"
+
+  $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy2 -Role 'owner' -Key $null -Action 'list_inventory'
+  Record 'US-DS-15 owner + list_inventory -> allow (class banking)' ($d.decision -eq 'allow' -and $d.class -eq 'banking') "decision=$($d.decision) reason=$($d.reason) class=$($d.class)"
+
+  $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy2 -Role 'crew' -Key $null -Action 'verify_inventory_entry'
+  Record 'US-DS-16 crew + verify_inventory_entry -> blocked owner_only_class' ($d.decision -eq 'blocked' -and $d.reason -eq 'owner_only_class') "decision=$($d.decision) reason=$($d.reason)"
+
+  $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy2 -Role 'owner' -Key $null -Action 'verify_inventory_entry'
+  Record 'US-DS-16 owner + verify_inventory_entry -> allow (class banking)' ($d.decision -eq 'allow' -and $d.class -eq 'banking') "decision=$($d.decision) reason=$($d.reason) class=$($d.class)"
+
+  $d = Get-WorfPolicyDecision -Registry $fxRegistry -Policy $fxPolicy2 -Role $null -Key $null -Action 'list_inventory'
+  Record 'US-DS-15 no token + list_inventory -> blocked unauthenticated' ($d.decision -eq 'blocked' -and $d.reason -eq 'unauthenticated') "decision=$($d.decision) reason=$($d.reason)"
 } else {
   Record 'policy modules present (worf-common.ps1 + worf-policy.ps1)' $false "missing under $binDir"
+}
+
+# ------------------------------------------------- bank inventory store tests
+# Store-function tests (US-DS-13/14/16): synthetic fixtures in a temp dir,
+# exercising the encrypted store write/read and the verify mutation directly.
+# Requires the desktop's age key (the store is encrypted to its recipient).
+if ((Test-Path $commonFile) -and (Test-Path $AgeKeyFile)) {
+  . $commonFile
+  $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ('worf-bank-test-' + [Guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+  $storePath = Join-Path $tmpDir 'bank-inventory.age'
+  try {
+    $fxEntries = @(
+      [pscustomobject]@{ id = 'example-bank-checking'; institution = 'EXAMPLE BANK'; label = 'Everyday Checking'; account_type = 'checking'; masked_id = '1234'; identifier_status = 'captured'; basis = 'owner'; basis_subject = 'EXAMPLE OWNER'; consent_source = $null; jurisdiction = 'US-XX'; status = 'UNVERIFIED'; verified_at = $null },
+      [pscustomobject]@{ id = 'example-bank-kid-savings'; institution = 'EXAMPLE BANK'; label = 'Kid Savings'; account_type = 'savings'; masked_id = $null; identifier_status = 'not_yet_captured'; basis = 'dependent'; basis_subject = 'EXAMPLE KID (dependent)'; consent_source = $null; jurisdiction = 'US-XX'; status = 'UNVERIFIED'; verified_at = $null },
+      [pscustomobject]@{ id = 'example-fintech-wallet'; institution = 'EXAMPLE FINTECH'; label = 'Wallet'; account_type = 'payments'; masked_id = $null; identifier_status = 'not_yet_captured'; basis = 'delegated-consent'; basis_subject = 'EXAMPLE CLIENT'; consent_source = 'EXAMPLE privacy policy v1'; jurisdiction = 'US-YY'; status = 'UNVERIFIED'; verified_at = $null }
+    )
+    $fxInv = [pscustomobject]@{ version = 1; entries = $fxEntries }
+
+    $w = Write-WorfBankInventory -Path $storePath -KeyFile $AgeKeyFile -Inventory $fxInv
+    Record 'US-DS-13 store write -> ok, age-encrypted file exists' ($w.ok -eq $true -and (Test-Path $storePath)) "ok=$($w.ok) reason=$($w.reason)"
+    $rawStore = if (Test-Path $storePath) { Get-Content $storePath -Raw } else { '' }
+    Record 'US-DS-13 store on disk is ciphertext (no institution names in plaintext)' ($rawStore -notmatch 'EXAMPLE BANK') "ciphertext_only=$($rawStore -notmatch 'EXAMPLE BANK')"
+
+    $back = Read-WorfBankInventory -Path $storePath -KeyFile $AgeKeyFile
+    $shapeOk = ($null -ne $back -and @($back.entries).Count -eq 3)
+    if ($shapeOk) {
+      foreach ($e in $back.entries) {
+        if (-not $e.basis -or -not $e.jurisdiction) { $shapeOk = $false }
+        if ($e.masked_id -and ([string]$e.masked_id -notmatch '^\d{4}$')) { $shapeOk = $false }
+        if ($e.status -ne 'UNVERIFIED') { $shapeOk = $false }
+      }
+    }
+    Record 'US-DS-13/14 read-back: 3 entries, basis+jurisdiction on every entry, masked ids last-4-or-absent' $shapeOk "entries=$(@($back.entries).Count)"
+
+    $badInv = [pscustomobject]@{ version = 1; entries = @([pscustomobject]@{ id = 'bad-entry'; institution = 'EXAMPLE BANK'; label = 'X'; account_type = 'checking'; masked_id = $null; identifier_status = 'not_yet_captured'; basis = ''; basis_subject = 'EXAMPLE OWNER'; consent_source = $null; jurisdiction = 'US-XX'; status = 'UNVERIFIED'; verified_at = $null }) }
+    $w2 = Write-WorfBankInventory -Path (Join-Path $tmpDir 'bad.age') -KeyFile $AgeKeyFile -Inventory $badInv
+    Record 'US-DS-14 write with empty basis -> refused (fail closed)' ($w2.ok -eq $false) "ok=$($w2.ok) reason=$($w2.reason)"
+
+    $badInv2 = [pscustomobject]@{ version = 1; entries = @([pscustomobject]@{ id = 'bad-entry-2'; institution = 'EXAMPLE BANK'; label = 'X'; account_type = 'checking'; masked_id = '12345678'; identifier_status = 'captured'; basis = 'owner'; basis_subject = 'EXAMPLE OWNER'; consent_source = $null; jurisdiction = 'US-XX'; status = 'UNVERIFIED'; verified_at = $null }) }
+    $w3 = Write-WorfBankInventory -Path (Join-Path $tmpDir 'bad2.age') -KeyFile $AgeKeyFile -Inventory $badInv2
+    Record 'US-DS-13 write with full-length identifier -> refused (last-4 only)' ($w3.ok -eq $false) "ok=$($w3.ok) reason=$($w3.reason)"
+
+    $v = Invoke-WorfInventoryVerify -Inventory $back -EntryId 'example-bank-checking' -MaskedId $null
+    $e1 = @($back.entries | Where-Object { $_.id -eq 'example-bank-checking' })[0]
+    Record 'US-DS-16 verify existing entry -> ok, status VERIFIED + verified_at set' ($v.ok -eq $true -and $e1.status -eq 'VERIFIED' -and $null -ne $e1.verified_at) "ok=$($v.ok) status=$($e1.status)"
+
+    $v = Invoke-WorfInventoryVerify -Inventory $back -EntryId 'example-bank-kid-savings' -MaskedId '9876'
+    $e2 = @($back.entries | Where-Object { $_.id -eq 'example-bank-kid-savings' })[0]
+    Record 'US-DS-16 verify with last-4 capture -> ok, masked_id recorded' ($v.ok -eq $true -and $e2.masked_id -eq '9876' -and $e2.identifier_status -eq 'captured') "ok=$($v.ok) masked=$($e2.masked_id)"
+
+    $v = Invoke-WorfInventoryVerify -Inventory $back -EntryId 'example-fintech-wallet' -MaskedId '12345'
+    Record 'US-DS-16 verify with 5-digit identifier -> refused invalid_masked_id' ($v.ok -eq $false -and $v.reason -eq 'invalid_masked_id') "ok=$($v.ok) reason=$($v.reason)"
+
+    $v = Invoke-WorfInventoryVerify -Inventory $back -EntryId 'example-bank-checking' -MaskedId '5555'
+    Record 'US-DS-16 verify with conflicting last-4 -> refused identifier_mismatch' ($v.ok -eq $false -and $v.reason -eq 'identifier_mismatch') "ok=$($v.ok) reason=$($v.reason)"
+
+    $v = Invoke-WorfInventoryVerify -Inventory $back -EntryId 'no-such-entry' -MaskedId $null
+    Record 'US-DS-16 verify unknown entry -> refused entry_not_found' ($v.ok -eq $false -and $v.reason -eq 'entry_not_found') "ok=$($v.ok) reason=$($v.reason)"
+  } finally {
+    Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+  }
+} else {
+  Record 'bank inventory store tests could run (common module + age key present)' $false "common=$commonFile keyfile=$AgeKeyFile"
 }
 
 # ------------------------------------------------------------------ live tests
@@ -130,6 +214,39 @@ if (-not $SkipLive) {
 
     $r = Call-Worf -Action 'list_classes'
     Record 'US-DS-06 live list_classes -> classes incl. logins, names only' ($null -ne $r -and $r.receipt -eq 'done' -and $null -ne $r.classes.logins) "receipt=$($r.receipt)"
+
+    # ---------------------------------------------- bank vault live (Phase 2)
+    function Call-WorfEntry([string]$Action, [string]$Entry, [string]$MaskedId, [switch]$AsOwner) {
+      $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $callFile, '-Action', $Action, '-Root', $Root, '-Port', $Port, '-AgeKeyFile', $AgeKeyFile)
+      if ($Entry)    { $args += @('-Entry', $Entry) }
+      if ($MaskedId) { $args += @('-MaskedId', $MaskedId) }
+      if ($AsOwner)  { $args += '-AsOwner' }
+      $raw = & powershell @args 2>$null
+      $script:receipts += ($raw -join "`n")
+      try { return (($raw -join "`n") | ConvertFrom-Json) } catch { return $null }
+    }
+
+    $r = Call-WorfEntry -Action 'list_inventory'
+    Record 'US-DS-15 live crew list_inventory -> blocked owner_only_class' ($null -ne $r -and $r.receipt -eq 'blocked' -and $r.reason -eq 'owner_only_class') "receipt=$($r.receipt) reason=$($r.reason)"
+
+    $r = Call-WorfEntry -Action 'list_inventory' -AsOwner
+    $invOk = ($null -ne $r -and $r.receipt -eq 'done' -and @($r.entries).Count -ge 1)
+    $invDetail = "receipt=$($r.receipt) entries=$(@($r.entries).Count)"
+    if ($invOk) {
+      foreach ($e in $r.entries) {
+        if (-not $e.basis -or -not $e.jurisdiction) { $invOk = $false; $invDetail += ' missing-basis-or-jurisdiction' }
+        if ($e.masked_id -and ([string]$e.masked_id -notmatch '^\d{4}$')) { $invOk = $false; $invDetail += ' bad-masked-id' }
+        if ($e.status -notin @('UNVERIFIED','VERIFIED')) { $invOk = $false; $invDetail += ' bad-status' }
+      }
+    }
+    Record 'US-DS-13/14/15 live owner list_inventory -> done; every entry has basis, jurisdiction, last-4-or-absent, valid status' $invOk $invDetail
+    $script:liveInventory = $r
+
+    $r = Call-WorfEntry -Action 'verify_inventory_entry' -Entry 'example-bank-checking'
+    Record 'US-DS-16 live crew verify_inventory_entry -> blocked owner_only_class' ($null -ne $r -and $r.receipt -eq 'blocked' -and $r.reason -eq 'owner_only_class') "receipt=$($r.receipt) reason=$($r.reason)"
+
+    $r = Call-WorfEntry -Action 'verify_inventory_entry' -Entry 'zz-no-such-entry' -AsOwner
+    Record 'US-DS-16 live owner verify unknown entry -> blocked entry_not_found' ($null -ne $r -and $r.receipt -eq 'blocked' -and $r.reason -eq 'entry_not_found') "receipt=$($r.receipt) reason=$($r.reason)"
 
     # Unauthenticated request must be blocked at the API layer (US-DS-02).
     try {
@@ -180,6 +297,22 @@ if (-not $SkipLive) {
         $entryOk = (@($fields | Where-Object { $_ -notin @('ts','requester','key','class','action','decision','reason','result','retrieved') }).Count -eq 0)
       }
       Record 'US-DS-03 audit entries carry metadata fields only' ($auditExists -and $entryOk) "audit_exists=$auditExists fields_ok=$entryOk"
+
+      # US-DS-17: no inventory masked identifier may appear as a standalone
+      # token in the audit log or the server log (owner receipts may carry
+      # them; logs may not). Runs against the live store when present.
+      $invStore = Read-WorfBankInventory -Path $paths.BankInventory -KeyFile $AgeKeyFile
+      if ($null -ne $invStore) {
+        $logHay = ''
+        foreach ($f in @($paths.AuditLog, $paths.ServerLog)) { if (Test-Path $f) { $logHay += (Get-Content $f -Raw) + "`n" } }
+        $maskLeaks = 0; $maskChecked = 0
+        foreach ($e in $invStore.entries) {
+          if ($e.masked_id) { $maskChecked++; if ($logHay -match ('\b' + [regex]::Escape([string]$e.masked_id) + '\b')) { $maskLeaks++ } }
+        }
+        Record 'US-DS-17 purity: no inventory masked id as standalone token in audit/server logs' ($maskLeaks -eq 0) "masked_ids_checked=$maskChecked leaks=$maskLeaks"
+      } else {
+        Record 'US-DS-17 purity scan could run (inventory store readable)' $false 'inventory store unreadable from test process'
+      }
     } else {
       Record 'US-DS-03 audit purity scan could run (vault readable)' $false 'vault unreadable from test process'
     }

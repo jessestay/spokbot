@@ -24,6 +24,18 @@ function Get-WorfPolicyDecision {
   if ($Action -eq 'list_classes') {
     return @{ decision = 'allow'; reason = 'ok'; class = $null }
   }
+  if ($Action -eq 'list_inventory' -or $Action -eq 'verify_inventory_entry') {
+    # Banking inventory actions (US-DS-15/16): the class is banking by
+    # definition - owner-only, including listing. No registry key is
+    # involved; the inventory store is only opened after an allow.
+    if ($Policy.classes -notcontains 'banking') {
+      return @{ decision = 'blocked'; reason = 'unknown_class'; class = 'banking' }
+    }
+    if ($Role -ne 'owner') {
+      return @{ decision = 'blocked'; reason = 'owner_only_class'; class = 'banking' }
+    }
+    return @{ decision = 'allow'; reason = 'ok'; class = 'banking' }
+  }
   if (-not $Key -or $null -eq $Registry -or -not $Registry.ContainsKey($Key)) {
     return @{ decision = 'blocked'; reason = 'unregistered_key'; class = $null }
   }

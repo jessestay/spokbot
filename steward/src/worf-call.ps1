@@ -10,6 +10,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Action,
   [string]$Key,
   [string]$Target,
+  [string]$Entry,
+  [string]$MaskedId,
   [switch]$AsOwner,
   [string]$Root       = (Join-Path $env:USERPROFILE 'data-steward'),
   [int]   $Port       = 23911,
@@ -25,8 +27,10 @@ if ($null -eq $tokens) { Write-Output (@{ receipt = 'blocked'; reason = 'tokens_
 
 $token = if ($AsOwner) { [string]$tokens['WORF_OWNER_TOKEN'] } else { [string]$tokens['WORF_CREW_TOKEN'] }
 $bodyObj = @{ action = $Action }
-if ($Key)    { $bodyObj['key'] = $Key }
-if ($Target) { $bodyObj['target'] = $Target }
+if ($Key)      { $bodyObj['key'] = $Key }
+if ($Target)   { $bodyObj['target'] = $Target }
+if ($Entry)    { $bodyObj['entry'] = $Entry }
+if ($MaskedId) { $bodyObj['masked_id'] = $MaskedId }
 $body = $bodyObj | ConvertTo-Json -Compress
 
 try {

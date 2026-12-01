@@ -36,7 +36,8 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-call.ps1` | Desktop-side client; reads tokens locally, prints receipts |
 | `src/worf-setup-tokens.ps1` | One-time creation of Worf's crew/owner API tokens (age-encrypted, values never shown) |
 | `src/worf-init-registry.ps1` | Builds the data-class registry from vault key *names* |
-| `config/` | Example policy + registry files (synthetic key names) |
+| `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
+| `config/` | Example policy, registry, and bank-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |
 
 ## Phase 1 install (owner's desktop, Windows + PowerShell 5.1)
@@ -64,6 +65,41 @@ Named for Star Trek's security chief. The posture is the point.
     value discarded) or `target: "focused-window"` (types the value into the
     focused window of the owner's desktop session via SendKeys).
   - `list_classes` → data classes with their key names.
+  - `list_inventory` → the banking inventory (owner token only — listing is
+    owner-only too; see below).
+  - `verify_inventory_entry` with `entry` (and optionally `masked_id`) →
+    owner verification of one inventory entry.
+
+## The bank vault (Phase 2 slice — US-DS-13…17)
+
+Alongside the login vault, Worf keeps a **banking inventory**: a structured
+list of the owner's financial institutions in its own age-encrypted store
+(`state\bank-inventory.age`, same recipient, separate file). It exists so
+Worf — and only the owner — knows what accounts exist:
+
+- **Named institutions only.** Entries come from the owner's own records,
+  never from scanning a drive. **No full account numbers anywhere**: an
+  entry's identifier is a last-4, or "not yet captured" until the owner
+  supplies it during verification. The store's writer refuses anything
+  longer than 4 digits.
+- **Every entry records its basis and jurisdiction.** Vaulting is not
+  limited to the owner's own data: the basis is `owner`, `dependent` (a
+  parent/guardian may lawfully vault their children's data), or
+  `delegated-consent` (with the consent source named). The governing law is
+  the **data subject's local law**, recorded as the entry's jurisdiction.
+  An entry without a basis or jurisdiction cannot be written — fail closed.
+- **Owner-only, including listing.** `list_inventory` and
+  `verify_inventory_entry` act only on owner-authenticated requests; a crew
+  request is `blocked / owner_only_class` and the store is never opened for
+  it (the audit entry records `retrieved: false`).
+- **Verification is the owner's deliberate act.** Entries start
+  `UNVERIFIED`. Verifying confirms an entry and may record its last-4; a
+  conflicting last-4 is refused (`identifier_mismatch`) — verification
+  confirms, it never silently overwrites.
+- **Purity extends to the new store.** The test suite re-proves the Phase 1
+  guarantee with the inventory live: zero vault values in logs or receipts,
+  and no entry's masked identifier appears as a standalone token in the
+  audit or server logs.
 
 ## What is NOT in this repo
 

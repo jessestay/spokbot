@@ -9,8 +9,10 @@
 # Endpoints:
 #   GET  /health   -> { status, service, version }            (no auth)
 #   POST /request  -> header X-Worf-Token, JSON body:
-#        { action: 'presence_check' | 'fill_on_desktop' | 'list_classes',
-#          key: '<registry key name>', target: 'dry-run' | 'focused-window' }
+#        { action: 'presence_check' | 'fill_on_desktop' | 'list_classes' |
+#                  'list_inventory' | 'verify_inventory_entry',
+#          key: '<registry key name>', target: 'dry-run' | 'focused-window',
+#          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>' }
 #
 # Runs as a scheduled task in the owner's interactive session (same pattern
 # as the existing desktop agent), so the focused-window fill can reach the
@@ -56,7 +58,7 @@ function ConvertTo-SendKeysText([string]$s) {
 }
 
 function Send-JsonResponse($Stream, [int]$Code, [hashtable]$Obj) {
-  $json = $Obj | ConvertTo-Json -Compress
+  $json = $Obj | ConvertTo-Json -Compress -Depth 8
   $bytes = [Text.Encoding]::UTF8.GetBytes($json)
   $head = "HTTP/1.1 $Code OK`r`nContent-Type: application/json`r`nContent-Length: $($bytes.Length)`r`nConnection: close`r`n`r`n"
   $hb = [Text.Encoding]::ASCII.GetBytes($head)
@@ -116,7 +118,7 @@ function Read-HttpRequest($Client) {
 function Invoke-WorfRequest($Req) {
   $stream = $Req.Stream
   if ($Req.Method -eq 'GET' -and $Req.Path -eq '/health') {
-    Send-JsonResponse $stream 200 @{ status = 'ok'; service = 'worf'; version = '0.1.0' }
+    Send-JsonResponse $stream 200 @{ status = 'ok'; service = 'worf'; version = '0.2.0' }
     return
   }
   if (-not ($Req.Method -eq 'POST' -and $Req.Path -eq '/request')) {
@@ -138,11 +140,16 @@ function Invoke-WorfRequest($Req) {
   $action = [string]$body.action
   $key    = if ($body.PSObject.Properties.Name -contains 'key')    { [string]$body.key }    else { $null }
   $target = if ($body.PSObject.Properties.Name -contains 'target') { [string]$body.target } else { $null }
+  $entryId  = if ($body.PSObject.Properties.Name -contains 'entry')     { [string]$body.entry }     else { $null }
+  $maskedId = if ($body.PSObject.Properties.Name -contains 'masked_id') { [string]$body.masked_id } else { $null }
 
   $decision = Get-WorfPolicyDecision -Registry $registry -Policy $policy -Role $role -Key $key -Action $action
   $class = $decision.class
 
-  $audit = @{ requester = $requester; key = $key; class = $class; action = $action;
+  # For inventory verification, the audit "key" field carries the entry id
+  # (a name, never a value) so decisions stay traceable per entry.
+  $auditKey = if ($action -eq 'verify_inventory_entry') { $entryId } else { $key }
+  $audit = @{ requester = $requester; key = $auditKey; class = $class; action = $action;
               decision = $decision.decision; reason = $decision.reason; result = ''; retrieved = $false }
 
   if ($decision.decision -eq 'blocked') {
@@ -163,6 +170,50 @@ function Invoke-WorfRequest($Req) {
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; classes = $grouped }
+    }
+    'list_inventory' {
+      # Banking inventory (US-DS-13/14/15): owner-only by policy above; the
+      # store is opened only now, after the allow. Entries are metadata -
+      # masked identifiers only; no full account number exists to leak.
+      $inv = Read-WorfBankInventory -Path $paths.BankInventory -KeyFile $AgeKeyFile
+      if ($null -eq $inv) {
+        $audit.result = 'blocked'; $audit.reason = 'inventory_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_unavailable'; action = $action; class = $class }
+        return
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; class = $class; entries = @($inv.entries) }
+    }
+    'verify_inventory_entry' {
+      # Owner verification workflow (US-DS-16): confirm an entry, optionally
+      # recording the last-4 the owner supplies on the desktop. A blocked
+      # verify never writes the store.
+      $inv = Read-WorfBankInventory -Path $paths.BankInventory -KeyFile $AgeKeyFile
+      if ($null -eq $inv) {
+        $audit.result = 'blocked'; $audit.reason = 'inventory_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_unavailable'; action = $action; class = $class; entry = $entryId }
+        return
+      }
+      $v = Invoke-WorfInventoryVerify -Inventory $inv -EntryId $entryId -MaskedId $maskedId
+      if (-not $v.ok) {
+        $audit.result = 'blocked'; $audit.reason = $v.reason; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $v.reason; action = $action; class = $class; entry = $entryId }
+        return
+      }
+      $w = Write-WorfBankInventory -Path $paths.BankInventory -KeyFile $AgeKeyFile -Inventory $inv
+      if (-not $w.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'inventory_write_failed'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_write_failed'; action = $action; class = $class; entry = $entryId }
+        return
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; class = $class; entry = $entryId; status = 'VERIFIED' }
     }
     'presence_check' {
       $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
