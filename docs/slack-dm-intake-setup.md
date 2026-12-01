@@ -85,9 +85,10 @@ appears configured but no DM ever arrives, check this setting first.
 1. The engine (or a test acting as the owner) calls `conversations.open`
    with the bot's user ID using the reader app's user token, which
    returns the DM channel for that bot.
-2. A human posts in that channel — from the Slack client, or via
-   `chat.postMessage` with the user token. The message's author is the
-   human user.
+2. A human posts in that channel **from the Slack client**. (Posting via
+   `chat.postMessage` with the user token does *not* work for intake:
+   Slack stamps token-posted messages with a `bot_id`, and intake skips
+   any message carrying one — see §5.)
 3. The engine's DM discovery (`slack-agents/utils/dmIntake.js`,
    `discoverDMChannels`) lists DM and group-DM channels
    (`conversations.list` with types `im,mpim`) and merges them into the
@@ -107,6 +108,7 @@ appears configured but no DM ever arrives, check this setting first.
 | `chat.postMessage` returns `restricted_action_read_only_channel` | Bot app's Messages tab setting is off | Turn ON "Allow users to send Slash commands and messages from the messages tab" in the bot app (§3) |
 | Slack client shows "Sending messages to this app has been turned off" and the composer is disabled | Same setting, seen from the client side | Same fix (§3) |
 | DM channel is discovered and scanned, but nothing ever intakes | The channel's messages are all bot-authored (e.g. the bot's own standup pings) — intake ignores bot messages by design | Post a message as a human user and confirm the newest message's author is the human, not the bot |
+| DM is visible in the channel and the watcher advances past it, but nothing intakes | The message carries a `bot_id` because it was posted through an app token (e.g. `chat.postMessage` with the reader app's user token). Slack stamps **every** token-posted message with a `bot_id` — even one authored by the human owner — and the intake guard skips any message carrying a `bot_id`, treating it as crew output. The guard keys on the presence of `bot_id`, not on which bot posted it | Send the DM from the Slack client instead. Client-composed messages carry no `bot_id` and intake normally |
 | Scopes look right in the app config but calls still fail | The running token predates the scope change | Reinstall the app, then copy the fresh user token into the engine's config and restart the component that uses it |
 
 ---
@@ -119,8 +121,11 @@ After setup, confirm each of these before calling DM intake done:
       token's granted scopes (response header `x-oauth-scopes`) include
       `im:write`, `chat:write`, and `mpim:write`.
 - [ ] `conversations.open` with the bot's user ID returns a DM channel.
-- [ ] A test DM posted as the owner reads back in `conversations.history`
-      with the **human user** as its author (not a bot ID).
+- [ ] A test DM **composed in the Slack client** — not posted via the
+      API or any token — reads back in `conversations.history` with the
+      **human user** as its author and **no `bot_id`** on the message
+      record. (A token-posted DM is stamped with a `bot_id` and intake
+      will skip it; see §5.)
 - [ ] The engine's poll state shows the DM channel being scanned — its
       watermark for that channel advances past the test message.
 - [ ] A human can also type into the bot's DM in the Slack client (no
