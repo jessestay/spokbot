@@ -12,7 +12,8 @@ function Get-WorfPolicyDecision {
     [psobject] $Policy,     # parsed policy file: classes, ownerOnlyClasses, actions
     [string]   $Role,       # 'owner' | 'crew' | anything else / $null
     [string]   $Key,        # registry key name (not required for list_classes)
-    [string]   $Action
+    [string]   $Action,
+    [string]   $Class       # requested class (register_inventory_entry only)
   )
 
   if ($Role -ne 'owner' -and $Role -ne 'crew') {
@@ -35,6 +36,24 @@ function Get-WorfPolicyDecision {
       return @{ decision = 'blocked'; reason = 'owner_only_class'; class = 'banking' }
     }
     return @{ decision = 'allow'; reason = 'ok'; class = 'banking' }
+  }
+  if ($Action -eq 'register_inventory_entry') {
+    # Registration (US-DS-18): the key is not registered yet - that is the
+    # point of the action - so the decision is made on the REQUESTED class.
+    # The class must exist in policy, and owner-only classes require the
+    # owner, exactly as for every other action (US-DS-02). Registering a
+    # metadata entry never edits policy, the class list, or owner-only
+    # designations (skill rule 9).
+    if (-not $Class) {
+      return @{ decision = 'blocked'; reason = 'invalid_entry'; class = $null }
+    }
+    if ($Policy.classes -notcontains $Class) {
+      return @{ decision = 'blocked'; reason = 'unknown_class'; class = $Class }
+    }
+    if (($Policy.ownerOnlyClasses -contains $Class) -and ($Role -ne 'owner')) {
+      return @{ decision = 'blocked'; reason = 'owner_only_class'; class = $Class }
+    }
+    return @{ decision = 'allow'; reason = 'ok'; class = $Class }
   }
   if (-not $Key -or $null -eq $Registry -or -not $Registry.ContainsKey($Key)) {
     return @{ decision = 'blocked'; reason = 'unregistered_key'; class = $null }

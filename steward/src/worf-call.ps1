@@ -12,6 +12,14 @@ param(
   [string]$Target,
   [string]$Entry,
   [string]$MaskedId,
+  [string]$Class,
+  [string]$Name,
+  [string]$Account,
+  [string]$Location,
+  [string]$Basis,
+  [string]$BasisSubject,
+  [string]$ConsentSource,
+  [string]$Jurisdiction,
   [switch]$AsOwner,
   [string]$Root       = (Join-Path $env:USERPROFILE 'data-steward'),
   [int]   $Port       = 23911,
@@ -31,6 +39,14 @@ if ($Key)      { $bodyObj['key'] = $Key }
 if ($Target)   { $bodyObj['target'] = $Target }
 if ($Entry)    { $bodyObj['entry'] = $Entry }
 if ($MaskedId) { $bodyObj['masked_id'] = $MaskedId }
+if ($Class)    { $bodyObj['class'] = $Class }
+if ($Name)     { $bodyObj['name'] = $Name }
+if ($Account)  { $bodyObj['account'] = $Account }
+if ($Location) { $bodyObj['location'] = $Location }
+if ($Basis)         { $bodyObj['basis'] = $Basis }
+if ($BasisSubject)  { $bodyObj['basis_subject'] = $BasisSubject }
+if ($ConsentSource) { $bodyObj['consent_source'] = $ConsentSource }
+if ($Jurisdiction)  { $bodyObj['jurisdiction'] = $Jurisdiction }
 $body = $bodyObj | ConvertTo-Json -Compress
 
 try {

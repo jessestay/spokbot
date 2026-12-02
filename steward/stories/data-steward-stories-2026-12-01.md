@@ -389,3 +389,70 @@ Acceptance criteria:
 - Given any inventory action (allowed or blocked), When the audit log is
   read, Then its entries carry the same metadata field set as every other
   Worf action — no new payload fields appear.
+
+---
+
+## Phase 2 slice — Metadata-only registration path
+
+Jesse's direction (Dec 2, 2026): whenever a NEW account, credential, or
+private datum is created, it is loaded into Worf as part of the same job.
+Some credentials live outside the desktop vault by design — e.g. logins held
+only in Muse's Secure Vault — so Worf needs an intake that records *that an
+item exists and where its value lives*, without ever taking the value.
+Registration is metadata-only: the entry stores the location of the value,
+never the value.
+
+### US-DS-18 — Metadata-only registration of externally-held items — 5 pts
+
+As a crew agent (or the owner), I want to register a newly created account
+or credential with Worf as a metadata-only entry — key name, data class, and
+a descriptor of where the value lives — so that Worf's picture of what
+exists stays current even when the value itself is held elsewhere and must
+never pass through Worf.
+
+Acceptance criteria:
+- Given an authenticated request (owner or crew) naming a key, a class that
+  exists in Worf's policy, a location descriptor (where the value lives,
+  e.g. "Muse Secure Vault (make.com)"), a vaulting basis with its subject,
+  and a jurisdiction, When `register_inventory_entry` runs, Then Worf stores
+  a metadata entry with status `UNVERIFIED` (verified is always false at
+  registration, whatever the request claims) and returns `done`.
+- Given a registration payload carrying any value-like field (a password,
+  secret, token, credential value, full account number, or any field outside
+  the metadata allowlist), When it is submitted, Then Worf returns `blocked`
+  — `value_field_rejected` for a value-like field, `unexpected_field` for
+  any other non-metadata field — and stores nothing. A rejected value
+  appears in no receipt, no log, and no store.
+- Given a registration naming a class that does not exist, When it runs,
+  Then Worf returns `blocked` with reason `unknown_class` (fail closed).
+- Given a crew-token request, When it registers an entry into an owner-only
+  class (`banking`, `tax-ids`), Then Worf returns `blocked` with reason
+  `owner_only_class`; the owner token may register into any class.
+- Given a key that is already registered (in the vault-key registry or the
+  metadata store), When registration is attempted again, Then Worf returns
+  `blocked` with reason `already_registered` — registration never silently
+  overwrites an existing entry.
+- Given a registered entry, When the owner calls `list_inventory`, Then the
+  entry is read back among the registered entries with its key, class,
+  account identifier (metadata), location descriptor, basis, jurisdiction,
+  and status; and When any authenticated requester calls `list_classes`,
+  Then the key appears under its class.
+- Given a registered key whose value lives elsewhere, When `presence_check`
+  runs for it, Then Worf returns `present: true` — presence is about the
+  item existing under Worf's governance, not about the value sitting in the
+  desktop vault.
+- Given a registered entry, When the owner calls `verify_inventory_entry`
+  for it, Then it verifies exactly like a banking entry (status becomes
+  `VERIFIED`, verification time recorded); a crew request is `blocked /
+  owner_only_class`; an unknown id is `blocked / entry_not_found`; and
+  because a registered entry carries no identifier, supplying a `masked_id`
+  for one is refused with `blocked / invalid_masked_id` and the entry is
+  unchanged.
+- Given the metadata store, When it is inspected on disk, Then it is a
+  single age-encrypted file in Worf's state directory, beside the banking
+  inventory and written with the same encrypted-store pattern — and no
+  plaintext copy of it exists.
+- Given any registration or verification of a registered entry, When the
+  audit log is read, Then the entry carries the same metadata field set as
+  every other Worf action, and no submitted payload value appears in the
+  audit log, the server log, or any receipt.

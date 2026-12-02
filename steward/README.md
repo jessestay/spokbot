@@ -37,7 +37,7 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-setup-tokens.ps1` | One-time creation of Worf's crew/owner API tokens (age-encrypted, values never shown) |
 | `src/worf-init-registry.ps1` | Builds the data-class registry from vault key *names* |
 | `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
-| `config/` | Example policy, registry, and bank-inventory files (synthetic fixtures) |
+| `config/` | Example policy, registry, bank-inventory, and metadata-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |
 
 ## Phase 1 install (owner's desktop, Windows + PowerShell 5.1)
@@ -66,9 +66,15 @@ Named for Star Trek's security chief. The posture is the point.
     focused window of the owner's desktop session via SendKeys).
   - `list_classes` → data classes with their key names.
   - `list_inventory` → the banking inventory (owner token only — listing is
-    owner-only too; see below).
+    owner-only too; see below), plus any registered metadata entries under
+    `registered_entries`.
   - `verify_inventory_entry` with `entry` (and optionally `masked_id`) →
-    owner verification of one inventory entry.
+    owner verification of one inventory entry (banking or registered).
+  - `register_inventory_entry` with `key`, `class`, and registration
+    metadata (`name`, `account`, `location`, `basis`, `basis_subject`,
+    `consent_source`, `jurisdiction`) → metadata-only registration of an
+    item whose value lives outside the desktop vault (see below). Any
+    value-like field in the payload is refused by name and never stored.
 
 ## The bank vault (Phase 2 slice — US-DS-13…17)
 
@@ -100,6 +106,41 @@ Worf — and only the owner — knows what accounts exist:
   guarantee with the inventory live: zero vault values in logs or receipts,
   and no entry's masked identifier appears as a standalone token in the
   audit or server logs.
+
+## The registration path (US-DS-18)
+
+Some credentials live outside the desktop vault by design — a login held
+only in Muse's Secure Vault, for instance. So that Worf's picture of what
+exists stays current (the owner's rule: every new account or credential is
+loaded into Worf in the same job that creates it), `register_inventory_entry`
+records a **metadata-only** entry in a third age-encrypted store
+(`state\metadata-inventory.age`, same recipient, same write pattern):
+
+- **The entry stores the location of the value, never the value**: key
+  name, data class, account identifier (metadata), a location descriptor
+  (e.g. "Muse Secure Vault (make.com)"), the vaulting basis and
+  jurisdiction (same doctrine as the banking inventory), and a status that
+  always starts `UNVERIFIED` — verification is the owner's separate act,
+  via the same `verify_inventory_entry` action.
+- **Value-like fields are refused by name.** The payload is screened before
+  anything is built: a field named like a password, secret, token,
+  credential, or full account number returns `blocked /
+  value_field_rejected`; any other non-metadata field returns `blocked /
+  unexpected_field`. The submitted value is never read into a variable,
+  stored, or logged. The store's writer re-validates every entry against
+  the metadata schema, so no code path can persist a value field.
+- **Policy is unchanged in shape.** The decision is made on the requested
+  class: the class must exist, and owner-only classes require the owner
+  token; crew may register into crew classes (e.g. `logins`). Registering
+  never edits policy, the class list, or owner-only designations, and a
+  duplicate key is refused (`already_registered`) — registration never
+  silently overwrites.
+- **Registered keys join the steward's picture.** Their key names merge
+  into the in-memory registry at startup (the registry file itself stays
+  the owner-managed list of vault keys), so `list_classes` shows them,
+  `presence_check` answers `present: true` for them (the item exists under
+  Worf's governance; its value lives elsewhere), and the owner reads the
+  entries back via `list_inventory`'s `registered_entries`.
 
 ## What is NOT in this repo
 

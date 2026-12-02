@@ -14,6 +14,7 @@ function Get-WorfPaths {
     Policy    = (Join-Path $Root 'state\policy.json')
     TokensAge = (Join-Path $Root 'state\worf-tokens.age')
     BankInventory = (Join-Path $Root 'state\bank-inventory.age')
+    MetadataInventory = (Join-Path $Root 'state\metadata-inventory.age')
     AuditLog  = (Join-Path $Root 'logs\audit.jsonl')
     ServerLog = (Join-Path $Root 'logs\server.log')
   }
@@ -184,6 +185,146 @@ function Invoke-WorfInventoryVerify {
     $entry.masked_id = $MaskedId
     $entry.identifier_status = 'captured'
   }
+  $entry.status = 'VERIFIED'
+  $stamp = (Get-Date).ToUniversalTime().ToString('o')
+  if ($entry.PSObject.Properties.Name -contains 'verified_at') { $entry.verified_at = $stamp }
+  else { $entry | Add-Member -NotePropertyName 'verified_at' -NotePropertyValue $stamp }
+  return @{ ok = $true; reason = 'ok' }
+}
+
+# ------------------------------------------------- metadata registration store
+# The metadata inventory (US-DS-18) is the registration path for items whose
+# values live OUTSIDE the desktop vault (e.g. a login held only in Muse's
+# Secure Vault). An entry records that the item exists, its data class, the
+# account identifier (metadata), and a LOCATION descriptor for where the
+# value lives - never the value. It is a separate age-encrypted store beside
+# the banking inventory, written with the same pattern. Entries start
+# UNVERIFIED; verification is the owner's separate act, as with the banking
+# inventory.
+
+function Test-WorfValueFieldName {
+  # True when a field NAME could carry a secret value. Registration is
+  # metadata-only: such a field is refused by name, sight unseen - the
+  # submitted value is never read, stored, or logged.
+  param([string]$Name)
+  if (-not $Name) { return $false }
+  $n = $Name.ToLower()
+  if ($n -match 'password|passwd|secret|token|credential|account_?number|card_?number|private_?key|ssn') { return $true }
+  if ($n -match '(^|_)(pin|cvv|value)($|_)') { return $true }
+  return $false
+}
+
+function Test-WorfRegistrationPayload {
+  # Screen a register_inventory_entry request body (US-DS-18). Metadata
+  # fields only: a value-like field name is refused as value_field_rejected,
+  # any other field outside the allowlist as unexpected_field. Returns $null
+  # when the payload is clean. Only field NAMES are inspected.
+  param([psobject]$Body)
+  if ($null -eq $Body) { return 'invalid_entry' }
+  $allowed = @('action', 'key', 'name', 'class', 'account', 'location', 'basis', 'basis_subject', 'consent_source', 'jurisdiction')
+  foreach ($p in $Body.PSObject.Properties) {
+    if (Test-WorfValueFieldName $p.Name) { return 'value_field_rejected' }
+    if ($allowed -notcontains $p.Name.ToLower()) { return 'unexpected_field' }
+  }
+  return $null
+}
+
+function Test-WorfMetadataEntry {
+  # Validate one metadata-inventory entry. Returns $null when valid, else a
+  # reason. Fail closed: an entry with any property outside the metadata
+  # schema - above all a value-like one - or without a recorded basis,
+  # jurisdiction, or location descriptor, is never stored.
+  param([psobject]$Entry)
+  if ($null -eq $Entry) { return 'invalid_entry' }
+  $allowed = @('id', 'key', 'name', 'class', 'account', 'location', 'basis', 'basis_subject', 'consent_source', 'jurisdiction', 'status', 'registered_at', 'verified_at')
+  foreach ($p in $Entry.PSObject.Properties) {
+    if (Test-WorfValueFieldName $p.Name) { return 'value_field_rejected' }
+    if ($allowed -notcontains $p.Name.ToLower()) { return 'invalid_entry' }
+  }
+  if (-not $Entry.id -or -not $Entry.key -or -not $Entry.class -or -not $Entry.location) { return 'invalid_entry' }
+  if ($Entry.basis -notin @('owner', 'dependent', 'delegated-consent')) { return 'invalid_basis' }
+  if (-not $Entry.basis_subject) { return 'invalid_basis' }
+  if ($Entry.basis -eq 'delegated-consent' -and -not $Entry.consent_source) { return 'invalid_basis' }
+  if (-not $Entry.jurisdiction) { return 'invalid_jurisdiction' }
+  if ($Entry.status -notin @('UNVERIFIED', 'VERIFIED')) { return 'invalid_entry' }
+  if (-not $Entry.registered_at) { return 'invalid_entry' }
+  return $null
+}
+
+function Read-WorfMetadataInventory {
+  # Decrypt the metadata inventory store in memory. Returns the parsed
+  # inventory object, or $null if the store is missing/unreadable.
+  param([string]$Path, [string]$KeyFile)
+  if (-not (Test-Path $Path))    { return $null }
+  if (-not (Test-Path $KeyFile)) { return $null }
+  $age = Get-AgeExe
+  if (-not (Test-Path $age)) { return $null }
+  $lines = & $age --decrypt -i $KeyFile $Path 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $lines) { return $null }
+  try {
+    $inv = (($lines -join "`n") | ConvertFrom-Json)
+    if ($null -eq $inv -or $null -eq $inv.entries) { return $null }
+    return $inv
+  } catch { return $null }
+}
+
+function Write-WorfMetadataInventory {
+  # Validate every entry, then encrypt the inventory to the vault recipient
+  # and atomically replace the store. Returns @{ ok; reason }.
+  param([string]$Path, [string]$KeyFile, [psobject]$Inventory)
+  if ($null -eq $Inventory -or $null -eq $Inventory.entries) { return @{ ok = $false; reason = 'invalid_entry' } }
+  foreach ($e in @($Inventory.entries)) {
+    $bad = Test-WorfMetadataEntry $e
+    if ($bad) { return @{ ok = $false; reason = $bad } }
+  }
+  $recipient = Get-WorfAgeRecipient -KeyFile $KeyFile
+  if (-not $recipient) { return @{ ok = $false; reason = 'recipient_unavailable' } }
+  $age = Get-AgeExe
+  if (-not (Test-Path $age)) { return @{ ok = $false; reason = 'age_unavailable' } }
+  $dir = Split-Path $Path -Parent
+  $tmpJson = Join-Path $dir 'metadata-inventory.tmp.json'
+  $tmpAge  = Join-Path $dir 'metadata-inventory.tmp.age'
+  try {
+    ($Inventory | ConvertTo-Json -Depth 6) | Set-Content -Path $tmpJson -Encoding UTF8
+    & $age -r $recipient -o $tmpAge $tmpJson 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmpAge)) { return @{ ok = $false; reason = 'encryption_failed' } }
+    Move-Item -Force $tmpAge $Path
+    return @{ ok = $true; reason = 'ok' }
+  } finally {
+    if (Test-Path $tmpJson) { Remove-Item $tmpJson -Force }
+    if (Test-Path $tmpAge)  { Remove-Item $tmpAge -Force }
+  }
+}
+
+function Invoke-WorfMetadataRegister {
+  # In-memory registration mutation (US-DS-18). Appends a validated metadata
+  # entry; a duplicate id or key is refused - registration never overwrites.
+  # The stored entry ALWAYS starts UNVERIFIED with no verification time,
+  # whatever the caller claimed: verification is the owner's separate act.
+  # Returns @{ ok; reason }. The caller persists on ok.
+  param([psobject]$Inventory, [psobject]$Entry)
+  if ($null -eq $Inventory -or $null -eq $Inventory.entries -or $null -eq $Entry) { return @{ ok = $false; reason = 'invalid_entry' } }
+  foreach ($e in @($Inventory.entries)) {
+    if ($e.id -eq $Entry.id -or $e.key -eq $Entry.key) { return @{ ok = $false; reason = 'already_registered' } }
+  }
+  $bad = Test-WorfMetadataEntry $Entry
+  if ($bad) { return @{ ok = $false; reason = $bad } }
+  $Entry.status = 'UNVERIFIED'
+  $Entry.verified_at = $null
+  $Inventory.entries = @($Inventory.entries) + $Entry
+  return @{ ok = $true; reason = 'ok' }
+}
+
+function Invoke-WorfMetadataVerify {
+  # In-memory verification of a registered metadata entry (US-DS-18).
+  # Registered entries carry no identifier, so a supplied masked_id is a
+  # category error and is refused - there is nothing to record it in.
+  # Returns @{ ok; reason }. The caller persists on ok.
+  param([psobject]$Inventory, [string]$EntryId, [string]$MaskedId)
+  $entry = $null
+  foreach ($e in @($Inventory.entries)) { if ($e.id -eq $EntryId) { $entry = $e; break } }
+  if ($null -eq $entry) { return @{ ok = $false; reason = 'entry_not_found' } }
+  if ($MaskedId) { return @{ ok = $false; reason = 'invalid_masked_id' } }
   $entry.status = 'VERIFIED'
   $stamp = (Get-Date).ToUniversalTime().ToString('o')
   if ($entry.PSObject.Properties.Name -contains 'verified_at') { $entry.verified_at = $stamp }

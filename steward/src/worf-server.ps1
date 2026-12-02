@@ -10,9 +10,17 @@
 #   GET  /health   -> { status, service, version }            (no auth)
 #   POST /request  -> header X-Worf-Token, JSON body:
 #        { action: 'presence_check' | 'fill_on_desktop' | 'list_classes' |
-#                  'list_inventory' | 'verify_inventory_entry',
+#                  'list_inventory' | 'verify_inventory_entry' |
+#                  'register_inventory_entry',
 #          key: '<registry key name>', target: 'dry-run' | 'focused-window',
-#          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>' }
+#          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>',
+#          class / name / account / location / basis / basis_subject /
+#          consent_source / jurisdiction: '<registration metadata, US-DS-18>' }
+#
+# register_inventory_entry records METADATA ONLY for an item whose value
+# lives outside the desktop vault: key name, class, account identifier, and
+# a location descriptor for where the value lives. The payload is screened
+# by field name; any value-like field is refused and never stored.
 #
 # Runs as a scheduled task in the owner's interactive session (same pattern
 # as the existing desktop agent), so the focused-window fill can reach the
@@ -45,6 +53,36 @@ if ($null -eq $registry) { Write-ServerLog 'FATAL registry unreadable; not start
 
 if (-not (Test-Path $paths.Policy)) { Write-ServerLog 'FATAL policy file missing; not starting'; exit 2 }
 $policy = Get-Content $paths.Policy -Raw | ConvertFrom-Json
+
+# Registration path (US-DS-18): keys whose values live outside the desktop
+# vault are registered as metadata entries in their own encrypted store.
+# Their key names merge into the in-memory registry - the registry FILE
+# stays the owner-managed list of vault keys (US-DS-06) - so list_classes
+# shows them and presence_check can answer for them.
+$metadataKeys = @{}
+if (Test-Path $paths.MetadataInventory) {
+  $metaAtStart = Read-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile
+  if ($null -ne $metaAtStart) {
+    foreach ($e in @($metaAtStart.entries)) {
+      if (-not $registry.ContainsKey([string]$e.key)) { $registry[[string]$e.key] = [string]$e.class }
+      $metadataKeys[[string]$e.key] = $true
+    }
+  } else {
+    Write-ServerLog 'WARN metadata inventory unreadable; registered keys unavailable this run'
+  }
+}
+
+function Get-MetadataInventoryState {
+  # @{ ok; inventory }: a missing store is an empty inventory (nothing
+  # registered yet); an existing but unreadable store is an error - fail
+  # closed rather than overwrite what cannot be read.
+  if (-not (Test-Path $paths.MetadataInventory)) {
+    return @{ ok = $true; inventory = [pscustomobject]@{ version = 1; entries = @() } }
+  }
+  $inv = Read-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile
+  if ($null -eq $inv) { return @{ ok = $false; inventory = $null } }
+  return @{ ok = $true; inventory = $inv }
+}
 
 try { Add-Type -AssemblyName System.Windows.Forms } catch { Write-ServerLog 'WARN System.Windows.Forms unavailable; focused-window fills will return needs-you' }
 
@@ -118,7 +156,7 @@ function Read-HttpRequest($Client) {
 function Invoke-WorfRequest($Req) {
   $stream = $Req.Stream
   if ($Req.Method -eq 'GET' -and $Req.Path -eq '/health') {
-    Send-JsonResponse $stream 200 @{ status = 'ok'; service = 'worf'; version = '0.2.0' }
+    Send-JsonResponse $stream 200 @{ status = 'ok'; service = 'worf'; version = '0.3.0' }
     return
   }
   if (-not ($Req.Method -eq 'POST' -and $Req.Path -eq '/request')) {
@@ -142,8 +180,19 @@ function Invoke-WorfRequest($Req) {
   $target = if ($body.PSObject.Properties.Name -contains 'target') { [string]$body.target } else { $null }
   $entryId  = if ($body.PSObject.Properties.Name -contains 'entry')     { [string]$body.entry }     else { $null }
   $maskedId = if ($body.PSObject.Properties.Name -contains 'masked_id') { [string]$body.masked_id } else { $null }
+  # Registration metadata (US-DS-18). Only these allowlisted fields are ever
+  # read out of the body; the register case screens the raw body's field
+  # NAMES before anything is built from them.
+  $bodyClass     = if ($body.PSObject.Properties.Name -contains 'class')          { [string]$body.class }          else { $null }
+  $regName       = if ($body.PSObject.Properties.Name -contains 'name')           { [string]$body.name }           else { $null }
+  $regAccount    = if ($body.PSObject.Properties.Name -contains 'account')        { [string]$body.account }        else { $null }
+  $regLocation   = if ($body.PSObject.Properties.Name -contains 'location')       { [string]$body.location }       else { $null }
+  $regBasis      = if ($body.PSObject.Properties.Name -contains 'basis')          { [string]$body.basis }          else { $null }
+  $regBasisSubj  = if ($body.PSObject.Properties.Name -contains 'basis_subject')  { [string]$body.basis_subject }  else { $null }
+  $regConsent    = if ($body.PSObject.Properties.Name -contains 'consent_source') { [string]$body.consent_source } else { $null }
+  $regJurisdict  = if ($body.PSObject.Properties.Name -contains 'jurisdiction')   { [string]$body.jurisdiction }   else { $null }
 
-  $decision = Get-WorfPolicyDecision -Registry $registry -Policy $policy -Role $role -Key $key -Action $action
+  $decision = Get-WorfPolicyDecision -Registry $registry -Policy $policy -Role $role -Key $key -Action $action -Class $bodyClass
   $class = $decision.class
 
   # For inventory verification, the audit "key" field carries the entry id
@@ -182,9 +231,15 @@ function Invoke-WorfRequest($Req) {
         Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_unavailable'; action = $action; class = $class }
         return
       }
+      # Registered metadata entries (US-DS-18) ride along under their own
+      # field; the banking entries shape is unchanged.
+      $metaState = Get-MetadataInventoryState
+      $registered = @()
+      if ($metaState.ok) { $registered = @($metaState.inventory.entries) }
+      else { Write-ServerLog 'WARN metadata inventory unreadable during list_inventory' }
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
-      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; class = $class; entries = @($inv.entries) }
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; class = $class; entries = @($inv.entries); registered_entries = $registered }
     }
     'verify_inventory_entry' {
       # Owner verification workflow (US-DS-16): confirm an entry, optionally
@@ -198,6 +253,28 @@ function Invoke-WorfRequest($Req) {
         return
       }
       $v = Invoke-WorfInventoryVerify -Inventory $inv -EntryId $entryId -MaskedId $maskedId
+      if ((-not $v.ok) -and $v.reason -eq 'entry_not_found') {
+        # Not a banking entry - it may be a registered metadata entry
+        # (US-DS-18), which verifies through its own store, with the same
+        # receipts. (An id present in both stores resolves to the banking
+        # entry: it is checked first, deterministically.)
+        $metaState = Get-MetadataInventoryState
+        if ($metaState.ok) {
+          $mv = Invoke-WorfMetadataVerify -Inventory $metaState.inventory -EntryId $entryId -MaskedId $maskedId
+          if ($mv.ok) {
+            $mw = Write-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile -Inventory $metaState.inventory
+            if ($mw.ok) {
+              $audit.result = 'done'
+              Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+              Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; class = $class; entry = $entryId; status = 'VERIFIED' }
+              return
+            }
+            $v = @{ ok = $false; reason = 'inventory_write_failed' }
+          } else {
+            $v = $mv
+          }
+        }
+      }
       if (-not $v.ok) {
         $audit.result = 'blocked'; $audit.reason = $v.reason; $audit.decision = 'blocked'
         Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
@@ -225,6 +302,9 @@ function Invoke-WorfRequest($Req) {
       }
       $present = $vault.ContainsKey($key)
       $vault = $null
+      # A registered metadata entry (US-DS-18) also proves presence: the
+      # item exists under Worf's governance, its value lives elsewhere.
+      if (-not $present -and $metadataKeys.ContainsKey($key)) { $present = $true }
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; present = $present }
@@ -271,6 +351,74 @@ function Invoke-WorfRequest($Req) {
       } finally {
         $value = $null
       }
+    }
+    'register_inventory_entry' {
+      # Metadata-only registration (US-DS-18). The payload is screened by
+      # field NAME before anything is built: a value-like field ends the
+      # request here, and the submitted value is never read into a
+      # variable, stored, or logged. The entry is then built field by
+      # field from the metadata allowlist only, and always starts
+      # UNVERIFIED - verification is the owner's separate act.
+      $screen = Test-WorfRegistrationPayload -Body $body
+      if ($screen) {
+        $audit.result = 'blocked'; $audit.reason = $screen; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $screen; action = $action; key = $key; class = $class }
+        return
+      }
+      if (-not $key) {
+        $audit.result = 'blocked'; $audit.reason = 'invalid_entry'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'invalid_entry'; action = $action; key = $key; class = $class }
+        return
+      }
+      if ($registry.ContainsKey($key)) {
+        $audit.result = 'blocked'; $audit.reason = 'already_registered'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'already_registered'; action = $action; key = $key; class = $class }
+        return
+      }
+      $metaState = Get-MetadataInventoryState
+      if (-not $metaState.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'metadata_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'metadata_unavailable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $entry = [pscustomobject]@{
+        id             = ($key.ToLower() -replace '_', '-')
+        key            = $key
+        name           = $regName
+        class          = $class
+        account        = $regAccount
+        location       = $regLocation
+        basis          = $regBasis
+        basis_subject  = $regBasisSubj
+        consent_source = $regConsent
+        jurisdiction   = $regJurisdict
+        status         = 'UNVERIFIED'
+        registered_at  = (Get-Date).ToUniversalTime().ToString('o')
+        verified_at    = $null
+      }
+      $rg = Invoke-WorfMetadataRegister -Inventory $metaState.inventory -Entry $entry
+      if (-not $rg.ok) {
+        $audit.result = 'blocked'; $audit.reason = $rg.reason; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $rg.reason; action = $action; key = $key; class = $class }
+        return
+      }
+      $w = Write-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile -Inventory $metaState.inventory
+      if (-not $w.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'inventory_write_failed'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_write_failed'; action = $action; key = $key; class = $class }
+        return
+      }
+      $registry[$key] = $class
+      $metadataKeys[$key] = $true
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; entry = $entry.id; status = 'UNVERIFIED' }
     }
   }
 }
