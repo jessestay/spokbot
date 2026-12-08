@@ -67,6 +67,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 
 ---
 
+If Spokbot earns a place on your machine, a star is how the next crew finds it.
+
 ## Quick Start
 
 ### Prerequisites
