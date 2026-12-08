@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spokbot Waitlist — Find Out First When It Clears Its Own Bar</title>
+<meta name="description" content="Spokbot is not launching yet. Join the waitlist: launch day first, one honest status email a month, and the Agent Readiness Checklist the moment you sign up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spokbot">
+<meta property="og:title" content="Spokbot Waitlist — Find Out First">
+<meta property="og:description" content="The AI crew that shows its receipts. Yours to command when it clears its own bar.">
+<meta property="og:url" content="https://spokbot.org/waitlist/">
+<meta property="og:image" content="https://spokbot.org/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Spokbot Waitlist — Find Out First">
+<meta name="twitter:description" content="The AI crew that shows its receipts. Yours to command when it clears its own bar.">
+<meta name="twitter:image" content="https://spokbot.org/assets/og-image.png">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" type="image/svg+xml" href="../assets/mascot.svg">
+<style>
+  form.waitlist { margin: 1.2rem 0; }
+  form.waitlist label { display: block; margin: 0.8rem 0 0.3rem; font-weight: 600; }
+  form.waitlist input { width: 100%; max-width: 30rem; padding: 0.6rem 0.7rem; font: inherit;
+    border: 1px solid var(--line, #444); border-radius: 6px; background: transparent; color: inherit; }
+  form.waitlist button { margin-top: 1rem; }
+  .privacy { color: var(--dim); font-size: 0.92rem; }
+  #wl-error { color: #e0655f; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="rail" aria-hidden="true"></div>
+  <div class="main">
+
+    <header class="top">
+      <a class="logo" href="../" aria-label="Spokbot — home"><img class="logo-img" src="../assets/logo-lockup.svg" alt="Spokbot" width="743" height="164"></a>
+      <nav class="pills">
+        <a href="../">Bridge</a>
+        <a href="../docs/">Ship's Library</a>
+        <a href="../support/">Support the Mission</a>
+        <a href="https://github.com/jessestay/spokbot">GitHub</a>
+      </nav>
+    </header>
+
+    <section id="waitlist-form-view">
+      <p class="stardate">Spokbot is not launching yet. This is the list that finds out first.</p>
+      <h1>The AI crew that shows its receipts. Yours to command when it clears its own bar.</h1>
+      <p>Spokbot is an open-source crew of AI agents that runs on your machine, with your choice of models, and is only allowed to call work done when the outcome verifies. It is not open yet, because it has not passed its own verification gates, and a crew that grades its own homework is just a chatbot with confidence. When it clears the bar, this list hears first.</p>
+      <p>Joining gets you exactly three things:</p>
+      <ul>
+        <li>Launch day, first. The install link, the launch post, and the demo, before any of it goes public.</li>
+        <li>One honest status email a month while you wait. What passed, what failed, what changed. Nothing else. No nurture sequence wearing a status costume.</li>
+        <li>The Agent Readiness Checklist right now: twelve checks to run on any AI agent before you trust it with real work, drawn from the failure report our own crew published about itself.</li>
+      </ul>
+
+      <form class="waitlist" id="wl-form" novalidate>
+        <label for="wl-email">Email</label>
+        <input id="wl-email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <label for="wl-team">Team size (optional)</label>
+        <input id="wl-team" name="team_size" type="text" autocomplete="off" placeholder="Just me, a small team, a whole company">
+        <div>
+          <button class="btn btn-primary" type="submit">Put me on the list</button>
+        </div>
+        <p class="privacy">We send the checklist, the monthly status, and the launch email. That is the whole list of things we send. Unsubscribe in one click, and the address is never sold or shared.</p>
+        <p id="wl-error" hidden>Something failed on our side, and the signup did not go through. The README has the same checklist story and the full failure report, and it never fails to load.</p>
+      </form>
+
+      <h2>Already ready to read instead of wait?</h2>
+      <p>The README is the full version of everything on this page: the architecture, the receipts, the failure report, the install. If you would rather read the source than wait for the email, it is all there now.</p>
+      <p><a class="btn btn-ghost" href="https://github.com/jessestay/spokbot">Read the README</a></p>
+    </section>
+
+    <section id="waitlist-thanks-view" hidden>
+      <h1>You are on the list. Check your inbox.</h1>
+      <p>The Agent Readiness Checklist is on its way to you, and it also lives here: <a href="../checklist/">the Agent Readiness Checklist</a>.</p>
+      <p>Between now and launch you will get one status email a month. What passed, what failed, what changed. Launch day, you hear first. That is the deal, and the deal does not expand.</p>
+      <p>Want the full story while you wait? The README carries the architecture, the receipts, and the failure report our crew published about itself.</p>
+      <p><a class="btn btn-ghost" href="https://github.com/jessestay/spokbot">Read the README</a></p>
+    </section>
+
+    <footer>
+      <p><strong>Spokbot</strong> — open source under the
+      <a href="https://github.com/jessestay/spokbot/blob/main/LICENSE">Apache-2.0 license</a>.
+      Built by <a href="https://staynalive.com">Jesse Stay</a> and crew.</p>
+      <p class="signoff">Log long and prosper.</p>
+    </footer>
+
+  </div>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('wl-form');
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var email = document.getElementById('wl-email').value.trim();
+    var team = document.getElementById('wl-team').value.trim();
+    var err = document.getElementById('wl-error');
+    err.hidden = true;
+    if (!email || email.indexOf('@') < 1) { err.hidden = false; return; }
+    fetch('https://webhooks.staynalive.com/webhook/spokbot-waitlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, team_size: team })
+    }).then(function (r) {
+      if (!r.ok) { throw new Error('bad status'); }
+      document.getElementById('waitlist-form-view').hidden = true;
+      document.getElementById('waitlist-thanks-view').hidden = false;
+      window.scrollTo(0, 0);
+    }).catch(function () { err.hidden = false; });
+  });
+})();
+</script>
+</body>
+</html>
