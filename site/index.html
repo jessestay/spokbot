@@ -266,6 +266,50 @@ sha256    67a9fd693ebeeb881376926ad4431c424a6256224f7c41cb44a3c28498e5d417</pre>
       </div>
     </section>
 
+    <section id="waitlist">
+      <h2>Not Launching Yet <span class="accent">&mdash; On Purpose</span></h2>
+      <p>Spokbot has not passed its own verification gates, so it is not open
+      yet. That is the product working as designed: a crew that grades its own
+      homework is just a chatbot with confidence.</p>
+      <p>The waitlist gets three things. Launch day first, before any public
+      post. One honest status email a month while you wait: what passed, what
+      failed, what changed. And the Agent Readiness Checklist today, twelve
+      checks to run on any AI agent before you trust it with real work, drawn
+      from the failure report our crew published about itself.</p>
+      <form id="home-wl-form" style="margin:1rem 0">
+        <label for="home-wl-email" style="display:block;margin-bottom:0.3rem;font-weight:600">Email</label>
+        <input id="home-wl-email" type="email" required autocomplete="email" placeholder="you@example.com"
+          style="width:100%;max-width:30rem;padding:0.6rem 0.7rem;font:inherit;border:1px solid #444;border-radius:6px;background:transparent;color:inherit">
+        <div style="margin-top:0.8rem"><button class="btn btn-primary" type="submit">Put me on the list</button></div>
+        <p id="home-wl-msg" hidden></p>
+      </form>
+      <p>Run the checklist on us first. Then run it on the vendor who will not
+      publish theirs. <a href="waitlist/">The full waitlist page is here.</a></p>
+      <script>
+      (function () {
+        var form = document.getElementById('home-wl-form');
+        form.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var email = document.getElementById('home-wl-email').value.trim();
+          var msg = document.getElementById('home-wl-msg');
+          if (!email || email.indexOf('@') < 1) { msg.hidden = false; msg.textContent = 'That email does not look complete. One more try.'; return; }
+          fetch('https://webhooks.staynalive.com/webhook/spokbot-waitlist', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, team_size: '' })
+          }).then(function (r) {
+            if (!r.ok) { throw new Error('bad'); }
+            msg.hidden = false;
+            msg.innerHTML = 'You are on the list. The checklist is on its way, and it also lives here: <a href="checklist/">the Agent Readiness Checklist</a>.';
+            form.querySelector('button').disabled = true;
+          }).catch(function () {
+            msg.hidden = false;
+            msg.textContent = 'The signup failed on our side. The full waitlist page is the reliable route.';
+          });
+        });
+      })();
+      </script>
+    </section>
+
     <section>
       <h2>Keep This Ship Flying</h2>
       <p>Spokbot is free and open source, and the long-term mission is to keep it
