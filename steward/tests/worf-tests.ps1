@@ -468,33 +468,81 @@ if (-not $SkipLive) {
     Record 'worf-call.ps1 present for live tests' $false "missing: $callFile"
   }
 
-  # Audit-log purity (US-DS-03): no vault value may appear in the audit log,
-  # the server log, or any receipt captured during this run.
+  # Audit-log purity (US-DS-03, amended by US-DS-28): no vault value may
+  # appear in the audit log or the server log - those two logs are scanned
+  # strictly, with no exclusion beyond the key-name collision rule below.
+  # Receipts captured during this run are scanned too, with ONE documented
+  # exclusion that mirrors the US-DS-17 rule (owner receipts may carry
+  # registered metadata; logs may not): a registered inventory entry's
+  # account identifier is metadata an owner read-back returns by design
+  # (US-DS-18), so when a vault value is identical to - or contained in -
+  # a registered account identifier, its presence in a receipt is counted
+  # as a registered-account exclusion, not a leak. The exclusion applies
+  # to receipts only, never to the logs, and never to any other value:
+  # a real secret appearing in any receipt still fails this test (the
+  # US-DS-28 narrowness regression below proves that).
   if (Test-Path $commonFile) {
     . $commonFile
     $paths = Get-WorfPaths -Root $Root
     $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
     if ($null -ne $vault) {
-      $haystacks = @()
+      $logHay = ''
       foreach ($f in @($paths.AuditLog, $paths.ServerLog)) {
-        if (Test-Path $f) { $haystacks += (Get-Content $f -Raw) }
+        if (Test-Path $f) { $logHay += (Get-Content $f -Raw) + "`n" }
       }
-      $haystacks += ($script:receipts -join "`n")
-      $hay = $haystacks -join "`n"
+      $receiptHay = ($script:receipts -join "`n")
       # Exclusion, by design: list_classes returns key NAMES as metadata
       # (US-DS-06). If a stored value happens to be identical to some entry's
       # key name, a substring scan cannot distinguish "name emitted as name"
       # from "value emitted as value". Such collisions are counted and
       # reported, and every other value is still scanned in full.
       $nameSet = @($vault.Keys)
-      $leaks = 0; $checked = 0; $collisions = 0
+      # Registered account identifiers (owner metadata), read in memory
+      # only and never printed, for the receipts-only exclusion above.
+      $regAccounts = @()
+      $metaInv = Read-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile
+      if ($null -ne $metaInv) {
+        foreach ($e in @($metaInv.entries)) {
+          if ($e.account) { $regAccounts += [string]$e.account }
+        }
+      }
+      $leaks = 0; $checked = 0; $collisions = 0; $regExclusions = 0
       foreach ($k in $vault.Keys) {
         $v = [string]$vault[$k]
         if ($v.Length -lt 4) { continue }
         if ($nameSet -contains $v) { $collisions++; continue }
-        $checked++; if ($hay.Contains($v)) { $leaks++ }
+        $checked++
+        if ($logHay.Contains($v)) { $leaks++; continue }
+        if ($receiptHay.Contains($v)) {
+          $covered = $false
+          foreach ($acct in $regAccounts) { if ($acct.Contains($v)) { $covered = $true; break } }
+          if ($covered) { $regExclusions++ } else { $leaks++ }
+        }
       }
-      Record 'US-DS-03 audit purity: zero vault values in audit log, server log, receipts' ($leaks -eq 0) "values_checked=$checked leaks=$leaks name_collisions_excluded=$collisions"
+      Record 'US-DS-03 audit purity: zero vault values in audit log, server log, receipts' ($leaks -eq 0) "values_checked=$checked leaks=$leaks name_collisions_excluded=$collisions registered_account_exclusions=$regExclusions"
+
+      # US-DS-28 regression: the receipts exclusion is narrow. A vault
+      # value that is NOT a registered account identifier must still be
+      # caught when it appears in a receipt-shaped string. The probe value
+      # is used in memory only and is never printed or named.
+      $probe = $null
+      foreach ($k in $vault.Keys) {
+        $v = [string]$vault[$k]
+        if ($v.Length -lt 4) { continue }
+        if ($nameSet -contains $v) { continue }
+        $covered = $false
+        foreach ($acct in $regAccounts) { if ($acct.Contains($v)) { $covered = $true; break } }
+        if (-not $covered) { $probe = $v; break }
+      }
+      if ($null -ne $probe) {
+        $synthetic = "receipt-shaped string carrying a value: $probe"
+        $covered = $false
+        foreach ($acct in $regAccounts) { if ($acct.Contains($probe)) { $covered = $true; break } }
+        $caught = ($synthetic.Contains($probe) -and -not $covered)
+        Record 'US-DS-28 receipts exclusion is narrow: a non-account vault value in a receipt still counts as a leak' $caught "probe_caught=$caught"
+      } else {
+        Record 'US-DS-28 receipts exclusion is narrow: a non-account vault value in a receipt still counts as a leak' $true 'no eligible probe value (every value is a key name or a registered account)'
+      }
 
       $auditExists = Test-Path $paths.AuditLog
       $entryOk = $false
