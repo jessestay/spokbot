@@ -45,8 +45,17 @@ Named for Star Trek's security chief. The posture is the point.
 | `tests/worf-import-tests.ps1` | BDD/TDD suite for credential intake (US-DS-19/US-DS-20), with `us-ds-19-export-import.feature` and `us-ds-20-register-at-use.feature` as the scenario files; live layer uses fake `.test` entries and cleans up after itself |
 | `tests/worf-totp-tests.ps1` | BDD/TDD suite for one-time codes (US-DS-22), with `us-ds-22-totp.feature` as the scenario file; TOTP math proven against the RFC 6238 vectors at fixed times, live layer uses fake `.test` entries and cleans up after itself |
 | `tests/worf-guided-export-tests.ps1` | BDD/TDD suite for the guided export (US-DS-23), with `us-ds-23-guided-export.feature` as the scenario file; the launch test stops at the export page with the button present (no test clicks Download file or produces a real export), the watch layer uses fixture CSVs and cleans up after itself |
+| `src/Install-Worf.ps1` | The Worf installer / upgrader (US-DS-29): lays down the program files from the source tree, seeds state only where missing (an upgrade never overwrites owner state), registers the `Worf-DataSteward` task and restarts the service onto the new files, creates the GUI Start Menu shortcut when `worf-gui-open.ps1` is present, and registers the per-user (HKCU) Add/Remove Programs entry with DisplayVersion read from the live service's `/health`. Idempotent — running it again is the upgrade path. `-RunGuidedExport` is the switch the GUI install checkbox passes |
+| `src/Uninstall-Worf.ps1` | The Worf uninstaller (US-DS-29): removes the task, shortcut, program files, and the Add/Remove Programs entry. The default mode preserves the vault and state; `-Purge` removes them too, and the mode that ran is printed plainly. Pointed at the live install root it refuses unless the run carries `-ForceLive` or arrives through the Add/Remove Programs entry itself (`-FromArp`) |
+| `tests/worf-installer-tests.ps1` | BDD/TDD suite for the installer (US-DS-29), with `us-ds-29-installer.feature` as the scenario file; the full install → ARP read-back → re-install → preserve-uninstall → purge-uninstall cycle runs against a throwaway root with its own task name, port, and test entry, and the live layer is read-only plus the live-root refusal — the suite never uninstalls the live install |
 
 ## Phase 1 install (owner's desktop, Windows + PowerShell 5.1)
+
+Packaged route: run `src/Install-Worf.ps1` (US-DS-29) — it performs
+steps 1 and 5 below, seeds step 2 only when the file is missing,
+restarts the service onto the new files, and registers Worf in
+Add/Remove Programs; `src/Uninstall-Worf.ps1` removes it (vault and
+state preserved unless `-Purge`). The manual steps it automates:
 
 1. Copy `src/*.ps1` to `%USERPROFILE%\data-steward\bin\` and the tests to
    `%USERPROFILE%\data-steward\tests\`.
