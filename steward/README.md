@@ -36,9 +36,11 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-call.ps1` | Desktop-side client; reads tokens locally, prints receipts |
 | `src/worf-setup-tokens.ps1` | One-time creation of Worf's crew/owner API tokens (age-encrypted, values never shown) |
 | `src/worf-init-registry.ps1` | Builds the data-class registry from vault key *names* |
+| `src/worf-import-export.ps1` | Imports a password export the owner personally produced (US-DS-19): format-detect, never-overwrite store via the vault, registry rebuild + presence proof, plaintext destroyed on success |
 | `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
 | `config/` | Example policy, registry, bank-inventory, and metadata-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |
+| `tests/worf-import-tests.ps1` | BDD/TDD suite for credential intake (US-DS-19/US-DS-20), with `us-ds-19-export-import.feature` and `us-ds-20-register-at-use.feature` as the scenario files; live layer uses fake `.test` entries and cleans up after itself |
 
 ## Phase 1 install (owner's desktop, Windows + PowerShell 5.1)
 
