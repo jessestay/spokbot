@@ -1,1 +1,1 @@
-{"actions":["presence_check","fill_on_desktop","list_classes","list_inventory","verify_inventory_entry","register_inventory_entry"],"classes":["logins","banking","tax-ids","general"],"ownerOnlyClasses":["banking","tax-ids"],"version":3}
+{"actions":["presence_check","fill_on_desktop","list_classes","list_inventory","verify_inventory_entry","register_inventory_entry","totp_code"],"classes":["logins","banking","tax-ids","general","totp"],"ownerOnlyClasses":["banking","tax-ids"],"version":4}

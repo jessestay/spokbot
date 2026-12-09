@@ -18,6 +18,13 @@
 #   * Key naming follows the registry convention (WYZE_PASSWORD,
 #     WORDPRESS_ADMIN_PASSWORD): <SITELABEL>_PASSWORD, with
 #     _<USERTOKEN> appended for later distinct usernames of one site.
+#   * One-time codes (US-DS-22): an Apple row's OTPAuth value is parsed
+#     and normalized (secret, digits, period, algorithm) and stored as
+#     a canonical otpauth:// URI under <SITELABEL>_TOTP (same username
+#     suffix rule), registered under the 'totp' class. A TOTP-only row
+#     is a valid entry; an unparseable OTPAuth is counted in
+#     totp_malformed while a valid password on the same row still
+#     imports. Seeds are values: never printed, never overwritten.
 #   * No password value is ever printed - not in output, logs, or errors.
 #     Reports carry counts and site names only.
 #   * The source CSV is securely destroyed (random overwrite, then
@@ -95,6 +102,17 @@ function Get-WorfImportKey {
   return ("{0}_PASSWORD" -f $SiteLabel)
 }
 
+function Get-WorfImportTotpKey {
+  # The TOTP twin of Get-WorfImportKey (US-DS-22): same site label, same
+  # username suffix rule, _TOTP in place of _PASSWORD.
+  param(
+    [Parameter(Mandatory = $true)][string]$SiteLabel,
+    [string]$UserToken = ''
+  )
+  if ($UserToken) { return ("{0}_TOTP_{1}" -f $SiteLabel, $UserToken) }
+  return ("{0}_TOTP" -f $SiteLabel)
+}
+
 function Get-WorfImportRows {
   # Parse an export file with a real CSV parser and normalize every data
   # row to @{ Site; Url; Username; Password; Format }. Throws on an
@@ -109,13 +127,20 @@ function Get-WorfImportRows {
   $rows = @()
   foreach ($r in $raw) {
     if ($format -eq 'brave') {
-      $rows += @{ Site = [string]$r.name; Url = [string]$r.url; Username = [string]$r.username; Password = [string]$r.password; Format = $format }
+      $rows += @{ Site = [string]$r.name; Url = [string]$r.url; Username = [string]$r.username; Password = [string]$r.password; OtpAuth = ''; Format = $format }
     } else {
-      $rows += @{ Site = [string]$r.Title; Url = [string]$r.URL; Username = [string]$r.Username; Password = [string]$r.Password; Format = $format }
+      $rows += @{ Site = [string]$r.Title; Url = [string]$r.URL; Username = [string]$r.Username; Password = [string]$r.Password; OtpAuth = [string]$r.OTPAuth; Format = $format }
     }
   }
   return $rows
 }
+
+# The OTPAuth parser and the canonical-URI builder live in worf-common.ps1
+# (the steward service uses the same code to generate codes). Load it
+# beside this script so the library surface is complete for tests; the
+# main body below loads the installed copy again, harmlessly.
+$worfCommonSibling = Join-Path $PSScriptRoot 'worf-common.ps1'
+if (Test-Path $worfCommonSibling) { . $worfCommonSibling }
 
 if ($LibraryOnly) { return }
 
@@ -156,20 +181,33 @@ try {
   $rows = @(Get-WorfImportRows -Path $Path)
 } catch {
   Write-Output 'error: unknown export format (header matches neither Brave/Chromium nor Apple Passwords); nothing imported, file left in place'
-  Write-ImportAudit @{ format = 'unknown'; imported = 0; skipped = 0; malformed = 0; duplicates = 0; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'unknown_format' }
-  Write-Output (@{ receipt = 'blocked'; reason = 'unknown_format'; format = 'unknown'; imported = 0; skipped = 0; malformed = 0; duplicates = 0; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-ImportAudit @{ format = 'unknown'; imported = 0; skipped = 0; malformed = 0; duplicates = 0; totp_imported = 0; totp_skipped = 0; totp_malformed = 0; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'unknown_format' }
+  Write-Output (@{ receipt = 'blocked'; reason = 'unknown_format'; format = 'unknown'; imported = 0; skipped = 0; malformed = 0; duplicates = 0; totp_imported = 0; totp_skipped = 0; totp_malformed = 0; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 2
 }
 $format = if ($rows.Count -gt 0) { $rows[0].Format } else { 'brave' }
 
+# ---- classify each row into a password part and a TOTP part
+# (US-DS-22). A row is malformed when it yields neither a valid password
+# entry nor a valid TOTP entry; an unparseable OTPAuth is counted in
+# totp_malformed instead (its password part, if valid, still imports).
 $malformed = 0
-$valid = @()
+$totpMalformed = 0
+$pwRows = @()
+$totpRows = @()
 foreach ($r in $rows) {
-  if ([string]::IsNullOrWhiteSpace($r.Url) -or [string]::IsNullOrWhiteSpace($r.Username) -or [string]::IsNullOrWhiteSpace($r.Password)) {
-    $malformed++
-  } else {
-    $valid += $r
+  $otp = $null
+  $otpState = 'none'
+  if (-not [string]::IsNullOrWhiteSpace($r.OtpAuth)) {
+    $otp = ConvertFrom-WorfOtpAuth -Value $r.OtpAuth
+    if ($null -eq $otp) { $otpState = 'invalid'; $totpMalformed++ } else { $otpState = 'ok' }
   }
+  $pwValid = -not ([string]::IsNullOrWhiteSpace($r.Url) -or [string]::IsNullOrWhiteSpace($r.Username) -or [string]::IsNullOrWhiteSpace($r.Password))
+  $totpValid = (-not [string]::IsNullOrWhiteSpace($r.Url)) -and $otpState -eq 'ok'
+  if ($pwValid) { $pwRows += $r }
+  if ($totpValid) { $totpRows += @{ Row = $r; Otp = $otp } }
+  if ((-not $pwValid) -and (-not $totpValid) -and $otpState -ne 'invalid') { $malformed++ }
+  $r.OtpAuth = $null
 }
 
 # ---- derive keys deterministically: first distinct username of a site
@@ -179,7 +217,7 @@ $entries = @()
 $seenPair = @{}
 $siteUsers = @{}
 $duplicates = 0
-foreach ($r in $valid) {
+foreach ($r in $pwRows) {
   $label = Get-WorfSiteLabel -Url $r.Url
   $pairId = "{0}|{1}" -f $label, $r.Username.ToLower()
   if ($seenPair.ContainsKey($pairId)) { $duplicates++; continue }
@@ -191,15 +229,41 @@ foreach ($r in $valid) {
     $siteUsers[$label] += $r.Username
     $key = Get-WorfImportKey -SiteLabel $label -UserToken (Get-WorfUserToken -Username $r.Username)
   }
-  $entries += @{ Key = $key; Site = $r.Site; Url = $r.Url; Username = $r.Username; Password = $r.Password }
+  $entries += @{ Key = $key; Kind = 'password'; Site = $r.Site; Url = $r.Url; Username = $r.Username; Value = $r.Password }
 }
+
+# ---- the same derivation for TOTP entries (US-DS-22): the stored value
+# is the canonical otpauth:// URI built from the normalized parameters.
+$totpEntries = @()
+$seenTotpPair = @{}
+$siteTotpUsers = @{}
+$totpDuplicates = 0
+foreach ($t in $totpRows) {
+  $r = $t.Row
+  $label = Get-WorfSiteLabel -Url $r.Url
+  $pairId = "{0}|{1}" -f $label, $r.Username.ToLower()
+  if ($seenTotpPair.ContainsKey($pairId)) { $totpDuplicates++; continue }
+  $seenTotpPair[$pairId] = $true
+  if (-not $siteTotpUsers.ContainsKey($label)) {
+    $siteTotpUsers[$label] = @($r.Username)
+    $key = Get-WorfImportTotpKey -SiteLabel $label
+  } else {
+    $siteTotpUsers[$label] += $r.Username
+    $key = Get-WorfImportTotpKey -SiteLabel $label -UserToken (Get-WorfUserToken -Username $r.Username)
+  }
+  $value = ConvertTo-WorfOtpAuth -Secret $t.Otp.Secret -Digits $t.Otp.Digits -Period $t.Otp.Period -Algorithm $t.Otp.Algorithm -Label $label
+  $totpEntries += @{ Key = $key; Kind = 'totp'; Site = $r.Site; Url = $r.Url; Username = $r.Username; Value = $value }
+}
+$allEntries = @($entries) + @($totpEntries)
+
+$dupTotal = $duplicates + $totpDuplicates
 
 # ---- current vault key names (names only; values stay in the vault)
 $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
 if ($null -eq $vault) {
   Write-Output 'error: vault unreadable; nothing imported, file left in place'
-  Write-ImportAudit @{ format = $format; imported = 0; skipped = 0; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'vault_unavailable' }
-  Write-Output (@{ receipt = 'blocked'; reason = 'vault_unavailable'; format = $format; imported = 0; skipped = 0; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-ImportAudit @{ format = $format; imported = 0; skipped = 0; malformed = $malformed; duplicates = $dupTotal; totp_imported = 0; totp_skipped = 0; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'vault_unavailable' }
+  Write-Output (@{ receipt = 'blocked'; reason = 'vault_unavailable'; format = $format; imported = 0; skipped = 0; malformed = $malformed; duplicates = $dupTotal; totp_imported = 0; totp_skipped = 0; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 3
 }
 $existing = @{}
@@ -207,49 +271,56 @@ foreach ($n in $vault.Keys) { $existing[$n] = $true }
 $vault = $null
 
 $alreadyPresent = @($entries | Where-Object { $existing.ContainsKey($_.Key) }).Count
+$totpAlreadyPresent = @($totpEntries | Where-Object { $existing.ContainsKey($_.Key) }).Count
 
 if ($DryRun) {
-  $sites = @($entries | ForEach-Object { if ($_.Site) { $_.Site } else { $_.Url } } | Sort-Object -Unique)
+  $sites = @($allEntries | ForEach-Object { if ($_.Site) { $_.Site } else { $_.Url } } | Sort-Object -Unique)
   Write-Output ("format: {0}" -f $format)
-  Write-Output ("entries: {0} total, {1} unique, {2} duplicates, {3} malformed, {4} already in vault, {5} importable" -f $rows.Count, $entries.Count, $duplicates, $malformed, $alreadyPresent, ($entries.Count - $alreadyPresent))
+  Write-Output ("entries: {0} total, {1} unique, {2} duplicates, {3} malformed, {4} already in vault, {5} importable" -f $rows.Count, $entries.Count, $dupTotal, $malformed, $alreadyPresent, ($entries.Count - $alreadyPresent))
+  Write-Output ("totp entries: {0} unique, {1} malformed, {2} already in vault, {3} importable" -f $totpEntries.Count, $totpMalformed, $totpAlreadyPresent, ($totpEntries.Count - $totpAlreadyPresent))
   foreach ($s in $sites) { Write-Output ("site: {0}" -f $s) }
   Write-Output 'dry run: nothing written, file left in place'
-  Write-Output (@{ receipt = 'done'; dry_run = $true; format = $format; total_rows = $rows.Count; unique_entries = $entries.Count; duplicates = $duplicates; malformed = $malformed; already_present = $alreadyPresent; importable = ($entries.Count - $alreadyPresent); file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-Output (@{ receipt = 'done'; dry_run = $true; format = $format; total_rows = $rows.Count; unique_entries = $entries.Count; duplicates = $dupTotal; malformed = $malformed; already_present = $alreadyPresent; importable = ($entries.Count - $alreadyPresent); totp_unique = $totpEntries.Count; totp_malformed = $totpMalformed; totp_already_present = $totpAlreadyPresent; totp_importable = ($totpEntries.Count - $totpAlreadyPresent); file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 0
 }
 
 # ---- store new values through the vault's own write path
 $imported = 0
+$totpImported = 0
 $skipped = $duplicates
+$totpSkipped = $totpDuplicates
 $newKeys = @()
 $failed = $null
-foreach ($e in $entries) {
-  if ($existing.ContainsKey($e.Key)) { $skipped++; continue }
+foreach ($e in $allEntries) {
+  if ($existing.ContainsKey($e.Key)) {
+    if ($e.Kind -eq 'totp') { $totpSkipped++ } else { $skipped++ }
+    continue
+  }
   try {
-    & $SetSecretPath -Name $e.Key -Value $e.Password | Out-Null
+    & $SetSecretPath -Name $e.Key -Value $e.Value | Out-Null
     $existing[$e.Key] = $true
     $newKeys += $e.Key
-    $imported++
+    if ($e.Kind -eq 'totp') { $totpImported++ } else { $imported++ }
   } catch {
     $failed = "store_failed:$($e.Key)"
     break
   }
-  $e.Password = $null
+  $e.Value = $null
 }
 
 if ($failed) {
-  Write-Output ("error: import stopped ({0}); {1} imported before the failure and kept; file left in place" -f $failed, $imported)
-  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false; result = 'blocked'; reason = $failed }
-  Write-Output (@{ receipt = 'blocked'; reason = $failed; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-Output ("error: import stopped ({0}); {1} imported before the failure and kept; file left in place" -f $failed, ($imported + $totpImported))
+  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false; result = 'blocked'; reason = $failed }
+  Write-Output (@{ receipt = 'blocked'; reason = $failed; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 3
 }
 
 # ---- register: rebuild registry once, restart the steward once
 $initOut = powershell -NoProfile -ExecutionPolicy Bypass -File $initFile -Force 2>&1
 if ($LASTEXITCODE -ne 0) {
-  Write-Output ("error: registry rebuild failed; {0} values are stored in the vault but not yet registered; file left in place" -f $imported)
-  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'registry_rebuild_failed' }
-  Write-Output (@{ receipt = 'blocked'; reason = 'registry_rebuild_failed'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-Output ("error: registry rebuild failed; {0} values are stored in the vault but not yet registered; file left in place" -f ($imported + $totpImported))
+  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false; result = 'blocked'; reason = 'registry_rebuild_failed' }
+  Write-Output (@{ receipt = 'blocked'; reason = 'registry_rebuild_failed'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = 0; file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 3
 }
 Stop-ScheduledTask -TaskName 'Worf-DataSteward' -ErrorAction SilentlyContinue
@@ -272,8 +343,8 @@ foreach ($k in $newKeys) {
 
 if ($verifyFailed) {
   Write-Output ("error: presence_check did not confirm {0}; imported values stay in the vault; file left in place" -f $verifyFailed)
-  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = $verified; file_destroyed = $false; result = 'blocked'; reason = 'presence_check_failed' }
-  Write-Output (@{ receipt = 'blocked'; reason = 'presence_check_failed'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = $verified; file_destroyed = $false } | ConvertTo-Json -Compress)
+  Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = $verified; file_destroyed = $false; result = 'blocked'; reason = 'presence_check_failed' }
+  Write-Output (@{ receipt = 'blocked'; reason = 'presence_check_failed'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = $verified; file_destroyed = $false } | ConvertTo-Json -Compress)
   exit 3
 }
 
@@ -282,8 +353,9 @@ Remove-SecureFile $Path
 
 Write-Output ("format: {0}" -f $format)
 Write-Output ("imported: {0}, skipped: {1} (existing values never overwritten), malformed rows skipped: {2}" -f $imported, $skipped, $malformed)
+Write-Output ("totp imported: {0}, totp skipped: {1}, totp malformed: {2}" -f $totpImported, $totpSkipped, $totpMalformed)
 Write-Output ("verified: {0}/{1} new keys confirmed by presence_check" -f $verified, $newKeys.Count)
 Write-Output 'source file: destroyed'
-Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = $verified; file_destroyed = $true; result = 'done'; reason = 'ok' }
-Write-Output (@{ receipt = 'done'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $duplicates; verified = $verified; file_destroyed = $true } | ConvertTo-Json -Compress)
+Write-ImportAudit @{ format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = $verified; file_destroyed = $true; result = 'done'; reason = 'ok' }
+Write-Output (@{ receipt = 'done'; format = $format; imported = $imported; skipped = $skipped; malformed = $malformed; duplicates = $dupTotal; totp_imported = $totpImported; totp_skipped = $totpSkipped; totp_malformed = $totpMalformed; verified = $verified; file_destroyed = $true } | ConvertTo-Json -Compress)
 exit 0

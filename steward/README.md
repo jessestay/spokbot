@@ -36,11 +36,15 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-call.ps1` | Desktop-side client; reads tokens locally, prints receipts |
 | `src/worf-setup-tokens.ps1` | One-time creation of Worf's crew/owner API tokens (age-encrypted, values never shown) |
 | `src/worf-init-registry.ps1` | Builds the data-class registry from vault key *names* |
-| `src/worf-import-export.ps1` | Imports a password export the owner personally produced (US-DS-19): format-detect, never-overwrite store via the vault, registry rebuild + presence proof, plaintext destroyed on success |
+| `src/worf-guided-export.ps1` | Drives Brave's own password export for the owner (US-DS-23): opens Brave at the Password Manager settings page over CDP, clicks Download file, then watches the download folder and hands the file to the US-DS-19 import. The Windows authentication prompt is a hard stop — Worf never types, stores, or bypasses the owner's OS credential. Non-interactive, JSON state lines on stdout; this is the entry point the GUI installer checkbox invokes |
+| `src/worf-import-export.ps1` | Imports a password export the owner personally produced (US-DS-19): format-detect, never-overwrite store via the vault, registry rebuild + presence proof, plaintext destroyed on success; also imports one-time-code seeds (US-DS-22) as `totp`-class keys |
+| `src/worf-common.ps1` (TOTP) | RFC 6238 code generation + otpauth parse/build helpers live with the shared helpers (US-DS-22); the `totp_code` action in `worf-server.ps1` uses them |
 | `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
 | `config/` | Example policy, registry, bank-inventory, and metadata-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |
 | `tests/worf-import-tests.ps1` | BDD/TDD suite for credential intake (US-DS-19/US-DS-20), with `us-ds-19-export-import.feature` and `us-ds-20-register-at-use.feature` as the scenario files; live layer uses fake `.test` entries and cleans up after itself |
+| `tests/worf-totp-tests.ps1` | BDD/TDD suite for one-time codes (US-DS-22), with `us-ds-22-totp.feature` as the scenario file; TOTP math proven against the RFC 6238 vectors at fixed times, live layer uses fake `.test` entries and cleans up after itself |
+| `tests/worf-guided-export-tests.ps1` | BDD/TDD suite for the guided export (US-DS-23), with `us-ds-23-guided-export.feature` as the scenario file; the launch test stops at the export page with the button present (no test clicks Download file or produces a real export), the watch layer uses fixture CSVs and cleans up after itself |
 
 ## Phase 1 install (owner's desktop, Windows + PowerShell 5.1)
 

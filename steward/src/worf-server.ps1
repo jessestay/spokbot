@@ -9,13 +9,18 @@
 # Endpoints:
 #   GET  /health   -> { status, service, version }            (no auth)
 #   POST /request  -> header X-Worf-Token, JSON body:
-#        { action: 'presence_check' | 'fill_on_desktop' | 'list_classes' |
-#                  'list_inventory' | 'verify_inventory_entry' |
-#                  'register_inventory_entry',
+#        { action: 'presence_check' | 'fill_on_desktop' | 'totp_code' |
+#                  'list_classes' | 'list_inventory' |
+#                  'verify_inventory_entry' | 'register_inventory_entry',
 #          key: '<registry key name>', target: 'dry-run' | 'focused-window',
 #          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>',
 #          class / name / account / location / basis / basis_subject /
 #          consent_source / jurisdiction: '<registration metadata, US-DS-18>' }
+#
+# totp_code (US-DS-22) generates the current one-time code for a key in
+# the 'totp' class from its stored seed, read in-process only. The
+# response carries the code and the seconds left in its window; the seed
+# is never transmitted, and neither seed nor code is ever logged.
 #
 # register_inventory_entry records METADATA ONLY for an item whose value
 # lives outside the desktop vault: key name, class, account identifier, and
@@ -309,7 +314,66 @@ function Invoke-WorfRequest($Req) {
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; present = $present }
     }
+    'totp_code' {
+      # One-time code generation (US-DS-22). Policy has already allowed
+      # the request and resolved the key's class; only a 'totp' class key
+      # can produce a code. The seed is read in-process, the code is
+      # computed per RFC 6238, and only the code plus the seconds left in
+      # its window leave the service - in this response only. The audit
+      # records the key name and that a value was retrieved, never the
+      # seed and never the code.
+      if ($class -ne 'totp') {
+        $audit.result = 'blocked'; $audit.reason = 'not_a_totp_key'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'not_a_totp_key'; action = $action; key = $key; class = $class }
+        return
+      }
+      $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
+      if ($null -eq $vault) {
+        $audit.result = 'blocked'; $audit.reason = 'vault_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'vault_unavailable'; action = $action; key = $key; class = $class }
+        return
+      }
+      if (-not $vault.ContainsKey($key)) {
+        $vault = $null
+        $audit.result = 'blocked'; $audit.reason = 'vault_key_absent'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'vault_key_absent'; action = $action; key = $key; class = $class }
+        return
+      }
+      $seedRecord = [string]$vault[$key]
+      $vault = $null
+      $audit.retrieved = $true
+      $otp = ConvertFrom-WorfOtpAuth -Value $seedRecord
+      $seedRecord = $null
+      if ($null -eq $otp) {
+        $audit.result = 'blocked'; $audit.reason = 'totp_seed_unreadable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'totp_seed_unreadable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $gen = Get-WorfTotpCode -Secret $otp.Secret -Digits $otp.Digits -Period $otp.Period -Algorithm $otp.Algorithm
+      $otp = $null
+      if ($null -eq $gen) {
+        $audit.result = 'blocked'; $audit.reason = 'totp_seed_unreadable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'totp_seed_unreadable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; code = $gen.code; seconds_remaining = $gen.seconds_remaining }
+    }
     'fill_on_desktop' {
+      # Feature toggle (US-DS-21): a disabled fill feature is refused
+      # before the vault is opened, exactly like a policy block.
+      if (-not (Test-WorfFeatureEnabled -Root $Root -Feature 'fill_on_desktop')) {
+        $audit.result = 'blocked'; $audit.reason = 'feature_disabled'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'feature_disabled'; action = $action; key = $key; class = $class }
+        return
+      }
       $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
       if ($null -eq $vault) {
         $audit.result = 'blocked'; $audit.reason = 'vault_unavailable'; $audit.decision = 'blocked'

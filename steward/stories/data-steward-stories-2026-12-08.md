@@ -123,3 +123,82 @@ Acceptance criteria:
 - Given a credential whose key is already registered, When the
   registration step runs again, Then it is idempotent: the key stays
   registered, the presence proof still passes, and no value is changed.
+
+### US-DS-22 — One-time codes (TOTP) from an official export — 8 pts
+
+Jesse's direction (Dec 8, 2026, 22:24 MST): "I'd like Worf to be able to
+do the one time codes as well if they're in the export." This story
+**amends US-DS-19's OTPAuth clause**: where US-DS-19 stored passwords
+only and counted an OTPAuth-only entry as malformed, Worf now imports
+the one-time-code seeds from the same owner-produced export as their own
+vault entries, and a Worf action generates the current code on request.
+Generation only — *filling* a generated code into a window is a future
+story (noted at the end), not part of this build.
+
+Design agreements for this story, in addition to the phase agreements:
+
+- A TOTP seed is a value under every rule that governs passwords: stored
+  only through the vault's own write path, never overwritten, never
+  printed — not in console output, logs, errors, the audit line, or a
+  response. A generated code is returned only as the response to the
+  `totp_code` action that asked for it; it is never logged anywhere.
+- At import the OTPAuth value is parsed and normalized (secret, digits
+  default 6, period default 30, algorithm default SHA1) and stored as a
+  canonical `otpauth://` URI rebuilt from those parameters, so the seed
+  and its parameters travel as one vault value under one key.
+- TOTP keys follow the login key convention with their own suffix:
+  `<LABEL>_TOTP` for a site's first username, `<LABEL>_TOTP_<USERTOKEN>`
+  for each later distinct username. They register under their own data
+  class, `totp`, so policy can govern codes separately from passwords.
+- The `totp` class is token-gated like `logins` (not owner-only): the
+  sign-in flows this feature exists to complete run on the crew token,
+  and every generation is audit-logged by key name. Policy still decides
+  before the vault is opened, exactly as for every other action.
+
+As the data owner, I want the one-time-code seeds in a password export I
+personally produced to be imported into Worf and the current code
+generated on request, so that sign-in flows needing a one-time code can
+complete through Worf without the seed ever leaving the desktop vault.
+
+Acceptance criteria:
+
+- Given an Apple Passwords export row carrying an OTPAuth value, with or
+  without a password, When the import runs, Then the seed is parsed and
+  normalized (secret, digits default 6, period default 30, algorithm
+  default SHA1) and stored through the vault's own write path under the
+  derived `<LABEL>_TOTP` key, registered under the `totp` class, and
+  proven with `presence_check` like every imported key.
+- Given an export row with only an OTPAuth and no password, When the
+  import runs, Then it imports as a valid TOTP-only entry — it is not
+  malformed.
+- Given an export row with both a password and an OTPAuth, When the
+  import runs, Then both entries import: the password under its
+  `<LABEL>_PASSWORD` key and the seed under its `<LABEL>_TOTP` key.
+- Given an OTPAuth value that is a raw base32 secret rather than an
+  `otpauth://` URI, When the import runs, Then it is accepted with the
+  defaults (6 digits, 30-second period, SHA1).
+- Given an OTPAuth value that parses neither as an `otpauth://` URI nor
+  as a raw base32 secret, When the import runs, Then that one-time-code
+  entry is rejected and counted in the report's `totp_malformed` count,
+  while a valid password on the same row still imports.
+- Given a TOTP key that already exists in the vault, When the import
+  runs, Then it is skipped and counted in `totp_skipped` — the existing
+  seed is never overwritten, the US-DS-19 rule applied to seeds
+  unchanged.
+- Given an imported TOTP key, When a caller with a valid Worf token runs
+  the `totp_code` action for that key, Then the response carries only
+  the current code and the seconds remaining in its window, computed per
+  RFC 6238 from the stored parameters — the seed is read in-process and
+  appears in no response, log, or file.
+- Given a `totp_code` request for a key that is not a TOTP entry (a
+  password key) or is not registered at all, When the request is
+  decided, Then it is refused with a blocked receipt and no code is
+  generated.
+- Given any import or code generation under this story, When the audit
+  log is inspected, Then it records the action and the key name only —
+  never a seed and never a generated code.
+
+Future story (deliberately not built here): filling a generated
+one-time code into the focused window, the way `fill_on_desktop` fills
+a password — to be written and approved as its own story before any
+implementation.
