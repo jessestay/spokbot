@@ -12,7 +12,7 @@ experimental runtime path by accident.
 **Tests:** `tests/config.test.js` and `tests/hatchetConfig.test.js` (jest, slack-agents root suites).
 
 **Background:** F12 step C (story-linking). Two config surfaces:
-the MACF config (the agent roster, per-agent required fields, and
+the Spokbot config (the agent roster, per-agent required fields, and
 channel membership — exec-pm in all channels, the marketing team in
 #marketing) and the HATCHET config (ENABLED defaults false and only
 the exact value `1` turns it on; CRON defaults to every 30 minutes
@@ -21,7 +21,7 @@ assertions; no suite was rewritten.
 
 **Acceptance criteria:**
 
-1. Given the MACF config, When the roster is read, Then all agents
+1. Given the Spokbot config, When the roster is read, Then all agents
    are present, each carries its required fields, exec-pm is a
    member of every channel, and the marketing channel holds exactly
    its team.

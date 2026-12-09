@@ -64,7 +64,7 @@ const QUESTIONS = [
 function buildSystemPrompt() {
   const spec = fs.readFileSync(SPEC_PATH, 'utf8');
   return [
-    'You are the MACF measurement probe, answering questions strictly from the standing reference below. Be terse. One sentence per answer unless asked otherwise.',
+    'You are the Spokbot measurement probe, answering questions strictly from the standing reference below. Be terse. One sentence per answer unless asked otherwise.',
     '',
     '# Standing reference — Execution Kernel Specification',
     spec,

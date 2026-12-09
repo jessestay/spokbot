@@ -13,7 +13,7 @@
 
 const NEEDS_JESSE_REVIEW = true;
 const REVIEW_NOTE =
-  'Persona principles distilled from engine/visual-quality-gate.md by the MACF team; ' +
+  'Persona principles distilled from engine/visual-quality-gate.md by the Spokbot team; ' +
   'not authored or endorsed by Jasmine Star. Jesse: confirm or correct before treating as canon.';
 
 const PRINCIPLES = [

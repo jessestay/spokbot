@@ -1,8 +1,9 @@
-// agents/cfo.js — CFO (@cfo) | MACF Role: Business Income Coach (BIC)
+// agents/cfo.js — CFO (@cfo) | Spokbot Role: Business Income Coach (BIC)
 // Revenue optimization, SaaS metrics, tax strategy, financial planning.
 // Memory: isolated to cfo namespace.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const fs = require('fs');
 const path = require('path');
 const { AGENTS, CHANNELS } = require('../config');
@@ -12,6 +13,9 @@ const { chatTurn, isConfigured: gatewayConfigured } = require('../utils/litellm'
 const { runToolLoop, withModelFallback } = require('../mcp-client');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 
 const AGENT = AGENTS.cfo;
 const AGENT_ID = AGENT.id; // 'cfo'
@@ -153,11 +157,25 @@ Respond as CFO. Use specific numbers. Flag any tax deadlines. For actual tax fil
 
 // ─── Handle delegation ────────────────────────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*CFO\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   console.log(`[cfo] Delegation from ${fromAgent}: ${request.slice(0, 80)}`);
 
   state.push(AGENT_ID, 'delegationLog', {
@@ -183,9 +201,11 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   } else {
     // TOOL EXECUTION (Oct 9, 2026): CFO now has local tools — can check URLs,
     // write files, build financial artifacts.
+    const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
     const result = await generateWithTools({
       systemPrompt: AGENT.systemPrompt,
-      context,
+      context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+      memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
       maxTokens: 2000,
       agentId: AGENT_ID,
     });
@@ -199,7 +219,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   if (response == null) {
     return delegationFailure({ errorClass: genErrorClass, agentId: AGENT_ID, threadTs, channel: AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   // POLLER IS SOLE POSTER (Oct 4, 2026 — architectural fix):
   // Do NOT post directly. Return the response for the poller to validate and post.
@@ -283,6 +303,11 @@ async function runAutonomous() {
 function init(app) {
   slackClient = app.client;
   console.log('[cfo] 💰 CFO initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // Monthly financial brief — 1st of each month at 9am MT (15:00 UTC)
   cron.schedule('0 15 1 * *', () =>

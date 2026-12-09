@@ -5,7 +5,7 @@
  *
  * WHY THIS EXISTS: the weekly content batch was produced by a CEO-side cron
  * on the VM that impersonated the CCO. Jesse's ruling: it only counts when
- * the MACF team itself produces the batch on its own machinery. This script
+ * the Spokbot team itself produces the batch on its own machinery. This script
  * is that machinery for the trigger. It runs on macf-server under the
  * macf-content-batch.timer systemd unit (Mondays 14:21 UTC = 07:21
  * America/Denver during MST), in engine context (HOME=engine-home, like

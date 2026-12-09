@@ -1,7 +1,7 @@
 /**
  * Agent Tool Execution Layer (Oct 9, 2026; #724 layer Oct 12, 2026)
  *
- * Root cause of MACF delivery failure: agents are pure LLM text generators.
+ * Root cause of Spokbot delivery failure: agents are pure LLM text generators.
  * handleDelegation() explicitly reports "no tool execution" — agents cannot
  * build artifacts, check URLs, write files, or produce anything clickable.
  * Jesse's demo standard requires clickable artifacts. This was impossible by design.
@@ -36,6 +36,7 @@ const TIMEOUTS = {
   urlCheck: 15000,
   fileWrite: 5000,
   fileRead: 5000,
+  fileFind: 5000,
   slackPost: 30000,
 };
 
@@ -134,6 +135,45 @@ function fileList(relativePath = '') {
   } catch (e) {
     return { ok: false, error: e.message.slice(0, 200) };
   }
+}
+
+/**
+ * Search the agent sandbox for files whose name (or sandbox-relative
+ * path) contains the query, recursively. Phase 4 (US-FW-042): the
+ * battery C run burned 3 model rounds guessing filenames that did
+ * not exist; this is the search that replaces the guessing. Same
+ * sandbox discipline as its siblings: the query is a substring, not
+ * a path — traversal fragments are refused, matches are returned as
+ * sandbox-relative paths, and the walk is depth- and result-capped
+ * so a broad query cannot wedge the single-slot box.
+ */
+const FILEFIND_MAX_RESULTS = 50;
+const FILEFIND_MAX_DEPTH = 6;
+function fileFind(query) {
+  if (!query || typeof query !== 'string' || !query.trim()) {
+    return { ok: false, error: 'query required' };
+  }
+  if (query.includes('..') || path.isAbsolute(query)) {
+    return { ok: false, error: 'Path traversal blocked' };
+  }
+  const needle = query.toLowerCase();
+  const matches = [];
+  const walk = (dir, depth) => {
+    if (matches.length >= FILEFIND_MAX_RESULTS || depth > FILEFIND_MAX_DEPTH) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (matches.length >= FILEFIND_MAX_RESULTS) return;
+      const full = path.join(dir, e.name);
+      const rel = path.relative(SANDBOX, full);
+      if (e.name.toLowerCase().includes(needle) || rel.toLowerCase().includes(needle)) {
+        matches.push(rel);
+      }
+      if (e.isDirectory()) walk(full, depth + 1);
+    }
+  };
+  walk(SANDBOX, 0);
+  return { ok: true, query, matches, truncated: matches.length >= FILEFIND_MAX_RESULTS };
 }
 
 /**
@@ -327,9 +367,9 @@ function slackPost(args) {
  * codeRead — #807 Phase 2 (US-P2.1, sandbox read alignment). The CTO's
  * #745 assessment claimed "workspace permissions block access" to the very
  * code and state the agents own, because fileRead only reaches the agent
- * sandbox. This tool gives leadership roles read access to the MACF tree
+ * sandbox. This tool gives leadership roles read access to the Spokbot tree
  * (source + state), read-only, with secret-bearing files denied by
- * construction. Paths are relative to the MACF repo root.
+ * construction. Paths are relative to the Spokbot repo root.
  */
 const MACF_ROOT = path.resolve(__dirname, '..', '..');
 const CODEREAD_DENY = /(^|\/)\.env($|\.)|(^|\/)credentials($|\.)|secret|\.pem$|\.key$|(^|\/)id_[a-z0-9]+$/i;
@@ -337,11 +377,11 @@ const CODEREAD_BINARY = /\.(png|jpe?g|gif|webp|pdf|zip|gz|db|sqlite|mp[34]|mov)$
 
 function codeRead(relativePath) {
   if (!relativePath || path.isAbsolute(relativePath)) {
-    return { ok: false, error: 'Path must be relative to the MACF root' };
+    return { ok: false, error: 'Path must be relative to the Spokbot root' };
   }
   const fullPath = path.resolve(MACF_ROOT, relativePath);
   if (fullPath !== MACF_ROOT && !fullPath.startsWith(MACF_ROOT + path.sep)) {
-    return { ok: false, error: 'Path escapes the MACF tree — refused' };
+    return { ok: false, error: 'Path escapes the Spokbot tree — refused' };
   }
   const rel = path.relative(MACF_ROOT, fullPath);
   if (CODEREAD_DENY.test(rel)) {
@@ -648,7 +688,7 @@ function webFetch(url) {
     return { ok: false, error: 'Invalid URL — must start with http:// or https://' };
   }
   try {
-    const args = ['-s', '-L', '--max-redirs', '3', '--max-time', '20', '-A', 'Mozilla/5.0 (MACF agent webFetch)', '-w', '\n%{http_code}'];
+    const args = ['-s', '-L', '--max-redirs', '3', '--max-time', '20', '-A', 'Mozilla/5.0 (Spokbot agent webFetch)', '-w', '\n%{http_code}'];
     if (/localhost|127\.0\.0\.1/.test(url)) args.push('--noproxy', '*');
     args.push(url);
     const out = execFileSync('curl', args, { encoding: 'utf8', timeout: 25000, maxBuffer: 5 * 1024 * 1024 });
@@ -719,6 +759,16 @@ const TOOLS = {
       additionalProperties: false,
     },
   },
+  fileFind: {
+    fn: (args) => fileFind(args.query),
+    description: 'Search the agent sandbox for files by name substring, recursively. Input: {query}. Returns sandbox-relative matching paths (max 50). Use this when a named file is not where you expected instead of guessing another filename.',
+    argsSchema: {
+      type: 'object',
+      properties: { query: { type: 'string' } },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
   webFetch: {
     fn: (args) => webFetch(args.url),
     description: 'Fetch a web page and return its readable TEXT (scripts/styles stripped). Input: {url}. Use this to actually READ a page you are verifying — urlCheck only gives a status code. Returns httpCode and text.',
@@ -732,7 +782,7 @@ const TOOLS = {
   codeRead: {
     fn: (args) => codeRead(args.path),
     roles: ['cto', 'ceo', 'execpm'],
-    description: 'Read a file from the MACF tree you own (source code, engine, .state summaries). Input: {path} RELATIVE to the MACF root (e.g. "slack-agents/utils/litellm.js", "slack-agents/.state/circuit-breaker.json"). Read-only. Secret files (.env, credentials, keys) are denied. CTO/CEO/ExecPM only.',
+    description: 'Read a file from the Spokbot tree you own (source code, engine, .state summaries). Input: {path} RELATIVE to the Spokbot root (e.g. "slack-agents/utils/litellm.js", "slack-agents/.state/circuit-breaker.json"). Read-only. Secret files (.env, credentials, keys) are denied. CTO/CEO/ExecPM only.',
     argsSchema: {
       type: 'object',
       properties: { path: { type: 'string' } },
@@ -797,7 +847,7 @@ const TOOLS = {
   vikunjaComment: {
     fn: (args) => vikunjaComment(args),
     roles: VIKUNJA_ROLES,
-    description: 'Post a comment on a Vikunja task. Input: {taskId, comment}. Use for triage notes, status, blockers, and handoffs — the task is the record, not chat.',
+    description: 'Post a comment on a Vikunja task. Input: {taskId, comment}. Use for triage notes, status, blockers, handoffs.',
     argsSchema: {
       type: 'object',
       properties: { taskId: { type: 'number' }, comment: { type: 'string' } },
@@ -852,7 +902,7 @@ const TOOLS = {
   slackPost: {
     fn: (args) => slackPost(args),
     roles: ['cco', 'ceo'],
-    description: 'Post a message to a Slack channel as the team bot. Input: {channel (channel ID, e.g. "C0ASA532BGD" for #content — an ID, not a name), text, thread_ts? (post as a reply in that thread; a slackPost result\'s ts), mediaUrl? (http(s) URL appended to the text — use it for a Canva design URL or a credited free-stock page URL), filePath? (attach ONE file from the agent sandbox instead, sandbox-relative path; the text becomes its caption)}. Returns {ok, channel, ts} — pass the ts as thread_ts on follow-up posts to thread them. CCO/CEO only.',
+    description: 'Post a message to a Slack channel as the team bot. Input: {channel (channel ID, e.g. "C0ASA532BGD" for #content — an ID, not a name), text, thread_ts? (reply in that thread; a slackPost result\'s ts), mediaUrl? (http(s) URL appended to the text), filePath? (attach ONE sandbox file instead; the text becomes its caption)}. Returns {ok, channel, ts}. CCO/CEO only.',
     argsSchema: {
       type: 'object',
       properties: {

@@ -187,7 +187,7 @@ async function verifyUrl(url) {
     const res = await fetch(url, {
       method: 'HEAD',
       signal: controller.signal,
-      headers: { 'User-Agent': 'MACF-verify/1.0' },
+      headers: { 'User-Agent': 'Spokbot-verify/1.0' },
       redirect: 'follow',
     });
     clearTimeout(timeout);
@@ -202,7 +202,7 @@ async function verifyUrl(url) {
       const res = await fetch(url, {
         method: 'GET',
         signal: controller.signal,
-        headers: { 'User-Agent': 'MACF-verify/1.0' },
+        headers: { 'User-Agent': 'Spokbot-verify/1.0' },
         redirect: 'follow',
       });
       clearTimeout(timeout);

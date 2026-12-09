@@ -3,7 +3,7 @@
 // Posts `bacon notify <message>` to the private #bacon Slack channel, which
 // the Bacon desktop agent polls and raises as a Windows toast. Bacon's
 // contract: the message portion is 1–280 chars with control characters
-// stripped. Bacon and MACF stay independent: this adapter is just a Slack
+// stripped. Bacon and Spokbot stay independent: this adapter is just a Slack
 // message — if Bacon isn't installed, the surface is simply not registered
 // and delivery continues on the remaining surfaces.
 //

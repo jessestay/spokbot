@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MACF server supervision runner.
+# Spokbot server supervision runner.
 # usage: run.sh <name> <cmd...>
 # Runs cmd from the server slack-agents tree with the engine's HOME,
 # appends timestamped output to supervision/logs/<name>.log and writes

@@ -1,5 +1,5 @@
 #!/bin/bash
-# launch-engine.sh — start the MACF engine without secrets on the ps command line.
+# launch-engine.sh — start the Spokbot engine without secrets on the ps command line.
 # The watchdog (root) writes non-world-readable secrets to .engine-env
 # (macf:macf, 600) before invoking this via runuser. Sourcing a file keeps
 # values out of /proc/<pid>/cmdline, unlike `env VAR="secret"`.

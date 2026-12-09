@@ -1,7 +1,7 @@
-# MACF Hands Gateway — Architecture Spec
+# Spokbot Hands Gateway — Architecture Spec
 
 **Status:** approved for build by Jesse, Oct 1, 2026
-**Purpose:** give the MACF team "hands" — the ability to verify and act on the real world, instead of text-only hallucinations.
+**Purpose:** give the Spokbot team "hands" — the ability to verify and act on the real world, instead of text-only hallucinations.
 **Root cause it fixes:** the Sep 30 throughput audit found the engine is text-only (one LLM call, no tools), which is the deep cause of fake "done"s. Agents cannot verify sends, payments, or pages. Hands kill that failure class.
 
 ## Design principle: capability-scoped servers, per-role access

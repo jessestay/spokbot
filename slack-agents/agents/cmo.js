@@ -1,4 +1,4 @@
-// agents/cmo.js — CMO (@cmo) | MACF Role: Marketing Director (MD)
+// agents/cmo.js — CMO (@cmo) | Spokbot Role: Marketing Director (MD)
 // Leads the Branding Team. Weekly content calendar. Campaign strategy.
 // Memory: isolated to cmo namespace.
 //
@@ -9,11 +9,15 @@
 // through the CEO. The system prompt now enforces this.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const { AGENTS, CHANNELS } = require('../config');
 const state = require('../utils/state');
 const { generateReport, generateProactivePost, generateWithTools } = require('../utils/anthropic');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 const { invokeTool, listTools } = require('../engine/mcpClient');
 
 const AGENT = AGENTS.cmo;
@@ -139,11 +143,25 @@ Last weekly calendar: ${state.get(AGENT_ID, 'lastWeeklyCalendar') || 'not posted
 
 // ─── Handle delegation ────────────────────────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*CMO\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   console.log(`[cmo] Delegation from ${fromAgent}: ${request.slice(0, 80)}`);
 
   // Log delegation for context (agents can't read each other's memory)
@@ -197,9 +215,11 @@ ${toolResult ? 'Include the tool result in your response with specific findings.
 
   // TOOL EXECUTION (Oct 9, 2026): CMO now has local tools — can check URLs,
   // write files, build artifacts alongside the MCP pre-fetch above.
+  const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
   const { response, toolResults, toolsUsed, ok, errorClass } = await generateWithTools({
     systemPrompt: AGENT.systemPrompt,
-    context,
+    context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+    memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
     maxTokens: 2000,
     agentId: AGENT_ID,
   });
@@ -209,7 +229,7 @@ ${toolResult ? 'Include the tool result in your response with specific findings.
   if (ok === false || response == null) {
     return delegationFailure({ errorClass, agentId: AGENT_ID, threadTs, channel: AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   // ROOT-CAUSE FIX: Do NOT post directly. Return the response for the poller
   // to validate. The poller is the sole poster — it validates evidence BEFORE
@@ -249,6 +269,11 @@ function getISOWeek() {
 function init(app) {
   slackClient = app.client;
   console.log('[cmo] 📊 Chief Marketing Officer initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // REMOVED (Oct 7, 2026): GoFundMe polling — GOFUNDME_URL was never configured,
   // yet the dead code kept the CMO hallucinating about a $0 campaign. Dead

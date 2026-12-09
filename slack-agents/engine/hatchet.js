@@ -1,4 +1,4 @@
-// engine/hatchet.js — Hatchet (embedded, free, MIT) as MACF's durable execution layer.
+// engine/hatchet.js — Hatchet (embedded, free, MIT) as Spokbot's durable execution layer.
 //
 // The native engine (workEngine's in-process 30-min loop) keeps working as-is.
 // When HATCHET_ENABLED=1, the cycle is instead driven by an embedded Hatchet

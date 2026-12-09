@@ -1,6 +1,6 @@
 // utils/state.js — Per-agent isolated memory system
 //
-// MACF principle: Agents cannot read each other's minds.
+// Spokbot principle: Agents cannot read each other's minds.
 // Each agent has its own memory file. To share information,
 // agents must communicate via Slack messages.
 //

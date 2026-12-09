@@ -1,4 +1,4 @@
-# MACF Autonomous Operating Model
+# Spokbot Autonomous Operating Model
 # Standing rules — codified from Jesse's direct orders, Oct 3, 2026
 # This file is loaded into every agent's system prompt. Changes require Jesse's explicit order.
 

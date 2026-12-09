@@ -1,9 +1,9 @@
-// agents/facebook.js — Facebook Expert | MACF Role: Facebook Operations
+// agents/facebook.js — Facebook Expert | Spokbot Role: Facebook Operations
 //
 // The Facebook Expert is powered by Muse (Jarvis Jr.), Jesse's personal AI,
 // which holds the live Facebook connection and real tool access.
 //
-// Framework convention: like every MACF agent, the Facebook Expert lives in
+// Framework convention: like every Spokbot agent, the Facebook Expert lives in
 // shared functional channels (#marketing, #content) and takes work via
 // @mentions and the [from: X → Y] delegation format — the way a specialist
 // operates on an optimized human team. There is no personal inbox channel.
@@ -17,6 +17,9 @@
 'use strict';
 
 const { AGENTS } = require('../config');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 const state = require('../utils/state');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 
@@ -86,11 +89,11 @@ async function handleMention({ event, say }) {
 // [from: X → Facebook Expert] → ack where it landed, log the task. The polling
 // bridge does the real work and replies in-thread as this persona.
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*(?:facebook\s*expert|facebook)\]\s*([\s\S]*)/i);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = (match[2] || '').trim();
+  const fromAgent = match.from;
+  const request = match.request;
   console.log(`[facebook] Delegation from ${fromAgent}: "${request.slice(0, 80)}"`);
 
   // Log delegation for context (agents can't read each other's memory)
@@ -119,13 +122,28 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   // For non-action requests (advice, strategy), provide LLM guidance with tools.
   // Note: This is advisory only, not execution.
   const { generateReport, generateWithTools } = require('../utils/anthropic');
-  const { stripDelegations, delegationFailure } = require('../utils/delegation');
+  const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   const context = `Facebook marketing question from ${fromAgent}:\n"${request}"\n\nProvide Facebook marketing advice. Be specific and actionable. Note: you cannot execute Facebook actions directly — only advise.`;
   // TOOL EXECUTION (Oct 9, 2026): Facebook Expert now has tools — can check
   // URLs, read files during advisory requests.
+  const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
   const { response, toolResults, toolsUsed, ok, errorClass } = await generateWithTools({
     systemPrompt: AGENT.systemPrompt,
-    context,
+    context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+    memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
     maxTokens: 2000,
     agentId: AGENT_ID,
   });
@@ -141,7 +159,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
     response: `[from: Facebook Expert → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: channelId || AGENT.primaryChannel,
-    subResults: [],
+    subResults: preSubResults,
     agentId: AGENT_ID,
     evidence: toolsUsed > 0
       ? `Facebook advisory with ${toolsUsed} tool execution(s): ${toolResults.map(t => t.tool).join(', ')}`

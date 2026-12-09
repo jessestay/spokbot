@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MACF Release Planning — every 4 sprints (48 hours).
+ * Spokbot Release Planning — every 4 sprints (48 hours).
  *
  * Jesse (Oct 10, 2026): "Somewhere we should fit in release planning meetings
  * and user stories with scores and acceptance criteria."

@@ -1,8 +1,9 @@
-// agents/lawyer.js — Lawyer (@lawyer) | MACF Role: Elite Business Lawyer (EBL)
+// agents/lawyer.js — Lawyer (@lawyer) | Spokbot Role: Elite Business Lawyer (EBL)
 // Legal strategy, contract review, compliance monitoring, IP protection.
 // Memory: isolated to lawyer namespace.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const fs = require('fs');
 const path = require('path');
 const { AGENTS, CHANNELS } = require('../config');
@@ -10,6 +11,9 @@ const state = require('../utils/state');
 const { generateReport, generateWithTools } = require('../utils/anthropic');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 
 const AGENT = AGENTS.lawyer;
 const AGENT_ID = AGENT.id; // 'lawyer'
@@ -50,7 +54,7 @@ Monthly legal checkup for Jesse Stay — ${new Date().toLocaleDateString('en-US'
 
 Jesse's business context:
 - transkrybe.com: SaaS music transcription product (collecting user audio/data)
-- Spokbot (formerly MultiAgentCommsFramework / MACF): open-source software framework he's building
+- Spokbot: open-source software framework he's building
 - Self-employed/founder with social media consulting history
 - Exploring executive employment (reviewing offer letters, NDAs)
 
@@ -105,11 +109,25 @@ Respond as a business lawyer. Be direct about risk and what to do about it. For 
 
 // ─── Handle delegation ────────────────────────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*Lawyer\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   console.log(`[lawyer] Delegation from ${fromAgent}: ${request.slice(0, 80)}`);
 
   state.push(AGENT_ID, 'delegationLog', {
@@ -124,9 +142,11 @@ Flag HIGH RISK items with "🔴". Note this is guidance, not representation.
 
   // TOOL EXECUTION (Oct 9, 2026): Lawyer now has tools — can check URLs, read
   // files when reviewing contracts or researching legal matters.
+  const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
   const { response, toolResults, toolsUsed, ok, errorClass } = await generateWithTools({
     systemPrompt: AGENT.systemPrompt,
-    context,
+    context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+    memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
     maxTokens: 2000,
     agentId: AGENT_ID,
   });
@@ -136,7 +156,7 @@ Flag HIGH RISK items with "🔴". Note this is guidance, not representation.
   if (ok === false || response == null) {
     return delegationFailure({ errorClass, agentId: AGENT_ID, threadTs, channel: AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   // POLLER IS SOLE POSTER (Oct 4, 2026 — architectural fix):
   // Do NOT post directly. Return the response for the poller to validate and post.
@@ -160,6 +180,11 @@ Flag HIGH RISK items with "🔴". Note this is guidance, not representation.
 function init(app) {
   slackClient = app.client;
   console.log('[lawyer] ⚖️ Lawyer initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // Monthly legal checkup — 1st of each month at 10am MT (16:00 UTC)
   cron.schedule('0 16 1 * *', () =>

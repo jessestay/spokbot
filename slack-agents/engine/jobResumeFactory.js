@@ -4,7 +4,7 @@
  *
  * WHY THIS EXISTS: the 270 resumes in the pipeline were produced by a
  * one-off CEO-side factory run. Jesse's ruling: it only counts when the
- * MACF team's own machinery produces the outcome. This runner is that
+ * Spokbot team's own machinery produces the outcome. This runner is that
  * machinery for the resume factory (Vikunja #908). It runs on macf-server
  * under the macf-job-resume-factory.timer systemd unit and closes the
  * loop the pipeline state machine leaves open:

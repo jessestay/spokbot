@@ -4,7 +4,7 @@
 the directive lifecycle pinned — exactly one processor owning each
 directive (no split-brain between the poller and the agent path),
 failed directives queued for retry with dedupe and a hard bound,
-MACF contracts parsed from task descriptions without ever throwing,
+Spokbot contracts parsed from task descriptions without ever throwing,
 and Slack posts verified by read-after-write — so that a directive
 is never worked twice, never retried forever, and never reported
 posted when it was not.

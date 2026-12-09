@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Server supervision liveness check: are the MACF services actually alive
+# Server supervision liveness check: are the Spokbot services actually alive
 # and is the engine actually working (not just breathing)?
 # Prints one summary line per run; posts to Slack #management only on a
 # state transition (something went down / everything recovered).
@@ -47,9 +47,9 @@ printf '{"status": "%s", "fail": "%s", "at": %s}\n' "$CUR" "$(echo $FAIL)" "$NOW
 
 if [ "$CUR" != "$PREV" ]; then
   if [ "$CUR" = "down" ]; then
-    MSG=":rotating_light: *MACF server liveness alert* — checks failing:$FAIL (Oracle macf-server). The CEO heartbeat will keep flagging this until it recovers."
+    MSG=":rotating_light: *Spokbot server liveness alert* — checks failing:$FAIL (Oracle macf-server). The CEO heartbeat will keep flagging this until it recovers."
   else
-    MSG=":white_check_mark: *MACF server liveness recovered* — all services active, Vikunja API and gateway responding, engine log fresh."
+    MSG=":white_check_mark: *Spokbot server liveness recovered* — all services active, Vikunja API and gateway responding, engine log fresh."
   fi
   python3 - "$MSG" <<'PYEOF'
 import sys

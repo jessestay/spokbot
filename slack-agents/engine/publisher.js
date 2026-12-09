@@ -1,4 +1,4 @@
-// engine/publisher.js — Direct social media publishing for the MACF team.
+// engine/publisher.js — Direct social media publishing for the Spokbot team.
 //
 // This is the execution layer the team was missing. Agents call these functions
 // to actually publish content, not just talk about publishing.
@@ -94,7 +94,7 @@ function gateForPublish(draft) {
 
 async function postToX(text, draft = null) {
   // ── CONTENT GATE CHOKE POINT ──────────────────────────────────────────────
-  // Honest architecture note: the MACF engine has NO content-approval path for
+  // Honest architecture note: the Spokbot engine has NO content-approval path for
   // the weekly draft batch — drafts flow agent -> content-batch/post_drafts.py
   // (Python, outside this engine) -> #content -> Jesse. This publisher is the
   // only engine choke point where content leaves toward the public, so the

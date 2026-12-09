@@ -1,6 +1,6 @@
 // kernel-p2-tools.test.js — #807 Phase 2 actuators (US-P2.1 + US-P2.2).
 //
-// US-P2.1 codeRead: role-gated read access to the MACF tree the agents own
+// US-P2.1 codeRead: role-gated read access to the Spokbot tree the agents own
 // (source + state), so "workspace permissions block access" can never be a
 // truthful blocker again. Secret-bearing files are denied by construction.
 // US-P2.2 pdfRead: text extraction from sandbox PDFs via pdftotext (the
@@ -35,7 +35,7 @@ beforeAll(() => {
 afterAll(() => { if (stateFixtureCreated) { try { fs0.unlinkSync(STATE_FIXTURE); } catch { /* ignore */ } } });
 
 describe('US-P2.1 — codeRead (sandbox read alignment)', () => {
-  test('cto can read a real source file from the MACF tree', () => {
+  test('cto can read a real source file from the Spokbot tree', () => {
     const r = executeTool('codeRead', { path: 'slack-agents/utils/litellm.js' }, { agentId: 'cto', taskId: 807 });
     expect(r.ok).toBe(true);
     expect(r.content).toContain('chatTurn');
@@ -59,7 +59,7 @@ describe('US-P2.1 — codeRead (sandbox read alignment)', () => {
     expect(r.errorClass).toBe('permission');
   });
 
-  test('paths outside the MACF tree are refused', () => {
+  test('paths outside the Spokbot tree are refused', () => {
     const r = executeTool('codeRead', { path: '../MEMORY.md' }, { agentId: 'cto', taskId: 807 });
     expect(r.ok).toBe(false);
   });

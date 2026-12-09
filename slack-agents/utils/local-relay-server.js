@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // utils/local-relay-server.js — Run on Jesse's local machine to bridge
-// Railway MACF agents to Claude Desktop / Cowork MCP tools.
+// Railway Spokbot agents to Claude Desktop / Cowork MCP tools.
 //
 // USAGE:
 //   node utils/local-relay-server.js
@@ -156,9 +156,9 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log('');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log(`🔗 MACF Local Relay Server — port ${PORT}`);
+  console.log(`🔗 Spokbot Local Relay Server — port ${PORT}`);
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('Exposing Desktop capabilities to Railway MACF agents.');
+  console.log('Exposing Desktop capabilities to Railway Spokbot agents.');
   console.log('');
   console.log('To make it publicly accessible for Railway:');
   console.log(`  ngrok:       ngrok http ${PORT}`);

@@ -1,5 +1,5 @@
 'use strict';
-// mcp-client/index.js — MACF Hands Gateway runtime client.
+// mcp-client/index.js — Spokbot Hands Gateway runtime client.
 //
 // Gives Slack agents "hands": spawns the MCP servers granted to the caller's
 // role (grants.json), injects the role token (layer-2 server-side check), and

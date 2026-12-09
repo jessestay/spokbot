@@ -1,7 +1,7 @@
 {
   "name": "jesse-slack-agents-macf-v3",
   "version": "3.0.0",
-  "description": "MACF Slack Adapter \u2014 8 MACF-aligned agents on Railway Socket Mode",
+  "description": "Spokbot Slack Adapter \u2014 8 Spokbot-aligned agents on Railway Socket Mode",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

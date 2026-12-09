@@ -1,5 +1,5 @@
 {
-  "_comment": "MACF Engine Schedule Manifest (Oct 10, 2026). Declares every recurring job the engine requires to stay functional. The install script (install-schedules.sh) ensures each exists; check-schedules.js verifies and self-heals. If a job is listed here but not scheduled, that is a defect \u2014 the TDD suite fails.",
+  "_comment": "Spokbot Engine Schedule Manifest (Oct 10, 2026). Declares every recurring job the engine requires to stay functional. The install script (install-schedules.sh) ensures each exists; check-schedules.js verifies and self-heals. If a job is listed here but not scheduled, that is a defect — the TDD suite fails.",
   "schedules": [
     {
       "cadence": "1h",
@@ -16,7 +16,7 @@
       "critical": true,
       "id": "directive-poll",
       "owner": "goal:macf-24-7-work-engine-operation",
-      "purpose": "Scans #management and #marketing for [from: CEO \u2192 Role] messages and routes to agents. The Railway bot's LLM path is down; the VM handles directives directly.",
+      "purpose": "Scans #management and #marketing for [from: CEO → Role] messages and routes to agents. The Railway bot's LLM path is down; the VM handles directives directly.",
       "title": "CEO directive poller"
     },
     {
@@ -34,7 +34,7 @@
       "critical": false,
       "id": "team-delivery-monitor",
       "owner": "goal:macf-24-7-work-engine-operation",
-      "purpose": "Checks active tasks, flags stale tasks, reports deliveries. Monitoring only \u2014 never marks tasks done.",
+      "purpose": "Checks active tasks, flags stale tasks, reports deliveries. Monitoring only — never marks tasks done.",
       "title": "Vikunja team delivery monitor"
     },
     {
@@ -84,12 +84,12 @@
     },
     {
       "id": "ticket-triage",
-      "title": "Ticket triage \u2014 auto-assign new tickets",
+      "title": "Ticket triage — auto-assign new tickets",
       "cadence": "15m",
       "command": "cd ~/workspace/macf/slack-agents && node engine/ticket-triage.js",
       "owner": "goal:macf-24-7-work-engine-operation",
       "critical": true,
-      "purpose": "Monitors Vikunja for unassigned tasks every 15 min. Urgent tasks assigned immediately to appropriate agent; normal tasks assigned to execPM for sprint planning. (Built Oct 10, 2026 \u2014 Jesse: no ticket should sit unassigned.)"
+      "purpose": "Monitors Vikunja for unassigned tasks every 15 min. Urgent tasks assigned immediately to appropriate agent; normal tasks assigned to execPM for sprint planning. (Built Oct 10, 2026 — Jesse: no ticket should sit unassigned.)"
     },
     {
       "id": "hourly-standup",
@@ -98,7 +98,7 @@
       "command": "cd ~/workspace/macf/slack-agents && node engine/standup.js",
       "owner": "goal:macf-24-7-work-engine-operation",
       "critical": true,
-      "purpose": "Hourly team standup (Cockburn Scrum): 3 questions \u2014 done last hour, plan next hour, blockers. execPM as scrum master. Posts to #management for osmotic communication."
+      "purpose": "Hourly team standup (Cockburn Scrum): 3 questions — done last hour, plan next hour, blockers. execPM as scrum master. Posts to #management for osmotic communication."
     },
     {
       "id": "sprint-planning",
@@ -126,6 +126,15 @@
       "owner": "goal:macf-24-7-work-engine-operation",
       "critical": false,
       "purpose": "Every 4 sprints: review velocity, prioritize user stories with points/acceptance criteria, set release goal. Cockburn: frequent delivery at release cadence."
+    },
+    {
+      "cadence": "1d",
+      "command": "cd ~/workspace/macf/slack-agents && node engine/proactivitySweep.js",
+      "critical": false,
+      "id": "proactivity-sweep",
+      "owner": "goal:macf-public-launch-and-llm-agnostic-configurability",
+      "purpose": "Posts one daily proactivity sweep directive per agent through the normal directive path, so Bots offer work, flag problems, and follow up unprompted instead of only waiting to be tasked. (US-FW-071 / US-151)",
+      "title": "Daily proactivity sweep"
     }
   ],
   "version": "1.3.0"

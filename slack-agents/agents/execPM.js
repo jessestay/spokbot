@@ -1,8 +1,9 @@
-// agents/execPM.js — Exec PM (@exec-pm) | MACF Role: Executive Secretary (ES)
+// agents/execPM.js — Exec PM (@exec-pm) | Spokbot Role: Executive Secretary (ES)
 // Ryan Holiday growth-hacker persona. Coordinates ALL agents. Present in EVERY channel.
 // Memory: isolated to execPM namespace. Cannot read other agents' memory directly.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const { AGENTS, CHANNELS, ALL_CHANNELS, DELEGATION_TARGETS } = require('../config');
 const state = require('../utils/state');
 const { generateReport, generateProactivePost, generateWithTools } = require('../utils/anthropic');
@@ -10,6 +11,9 @@ const { fetchDonationTotal } = require('../utils/gofundme');
 const { getLatestCommit, getRecentlyMergedPRs } = require('../utils/github');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 const vikunja = require('../utils/vikunja');
 
 const AGENT = AGENTS.execPM;
@@ -217,11 +221,58 @@ I am Jesse's single point of contact on this team. Handle his request directly a
 // ─── Handle delegation from other agents ─────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
   // Match: [from: {anyone} → Exec PM] {request}
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*Exec\s*PM\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
+  // US-FW-079 (US-159): a multi-step create task the requester did NOT
+  // pre-decompose is decomposed here, and the specialist steps EXECUTE
+  // through the same relay path (US-FW-052) BEFORE generation — the
+  // R-CEO-2 re-run 3 failure was Exec PM narrating delegation it never
+  // performed. Skipped when an explicit delegation already ran.
+  let teamSubResults = [];
+  let teamContext = '';
+  if (!preSubResults.length) {
+    try {
+      const { decomposeCreateTask, buildTeamDelegationMessages } = require('../utils/taskDecomposition');
+      const plan = decomposeCreateTask(request);
+      if (plan) {
+        const messages = buildTeamDelegationMessages(plan, { fromAgentId: AGENT_ID });
+        const relayed = await relay(messages.map(m => m.message).join('\n'), AGENT_ID, visitedAgents, channelId).catch(() => []);
+        // US-FW-089 / US-169: attach each leg's own sub-task text so
+        // the package assembly's echo-write rule can compare a leg's
+        // claimed artifact content against the instruction IT got,
+        // not just the package-level directive text.
+        teamSubResults = (Array.isArray(relayed) ? relayed : []).map(s => {
+          if (!s || s.taskText) return s;
+          const msg = messages.find(m => m.agentId === s.agentId);
+          if (!msg) return s;
+          const taskText = String(msg.message || '').replace(/^\s*\[from:\s*[^\]]+?(?:\u2192|->)[^\]]+?\]\s*/i, '').trim();
+          return taskText ? { ...s, taskText } : s;
+        });
+        const done = teamSubResults.filter(s => s && s.result && s.result.completed);
+        teamContext = done.length
+          ? `\n\nTEAM DECOMPOSITION EXECUTED before this reply: this multi-step task was broken into specialist steps and they have ALREADY run: ${done.map(s => { const b = s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold these real results into your reply, report them as milestones naming who did what, and assemble the final deliverable from them. Do NOT narrate planned future actions and do NOT claim any action these results do not show.`
+          : `\n\nTEAM DECOMPOSITION ATTEMPTED for this multi-step task but the specialist steps did NOT complete — say so honestly in your reply; do not credit any Bot with a result, and do not narrate planned future actions as work.`;
+      }
+    } catch { /* decomposition unavailable: generation proceeds unannotated */ }
+  }
+
   console.log(`[execPM] Delegation from ${fromAgent} (channel: ${channelId || 'unknown'}): ${request.slice(0, 80)}`);
 
   // CEO FIX (Oct 4, 2026): execPM must ACTUALLY DO the work, not just reply with text.
@@ -392,37 +443,47 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
     }
   }
 
-  const context = `Delegation request from ${fromAgent}:\n${request}${actionEvidence ? `\n\nAction already taken: ${actionEvidence}` : ''}`;
+  // US-FW-076 / US-156: classify task intent BEFORE generation. A
+  // create-from-idea task must be decomposed, delegated, or drafted —
+  // never resolved by searching for an existing file of that name.
+  let createIntentNote = '';
+  try {
+    const { classifyTaskIntent } = require('../utils/createTaskIntent');
+    if (classifyTaskIntent(request) === 'create') {
+      createIntentNote = '\n\nTASK INTENT: CREATE. This request asks you to CREATE a deliverable from an idea. It does not name an existing file. Do NOT search for an existing file of that name and do NOT ask for its filename or location. Decompose the work, delegate the parts to the right agents (CRO for research and pain points, CMO for positioning, CCO for copy and review), set milestones, and produce or commission the draft itself.';
+    }
+  } catch { /* classifier unavailable: generation proceeds unannotated */ }
+  const context = `Delegation request from ${fromAgent}:\n${request}${actionEvidence ? `\n\nAction already taken: ${actionEvidence}` : ''}${createIntentNote}`;
   // TOOL EXECUTION (Oct 9, 2026): execPM now has tools — can check URLs, read
   // files, verify state during delegation instead of pure-text responses.
   let response, toolResults = [], toolsUsed = 0, genOk, genErrorClass;
   try {
+    const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
     ({ response, toolResults, toolsUsed, ok: genOk, errorClass: genErrorClass } = await generateWithTools({
       systemPrompt: AGENT.systemPrompt,
-      context,
+      context: appendMemoryContext(context + subDelegationContext + teamContext, memoryInjection),
+      memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
       maxTokens: 2000,
       agentId: AGENT_ID,
     }));
   } catch (err) {
-    // Never go silent on a CEO delegation — return the failure for poller to post
+    // US-FW-072 (US-152): a THROWN generation failure returns the
+    // shared delegationFailure contract — the same shape the
+    // returned-failure path below uses. The old hand-rolled catch
+    // returned completed:false WITH failure prose as its response;
+    // finalize posted that prose as a validated reply and marked
+    // the claim completed, and its "will retry on next tick" promise
+    // was never queued anywhere (R-CEO-1, 2026-12-02). Retrying is
+    // the finalize machinery's job; its record is the only promise.
     console.error(`[${AGENT_ID}] Delegation LLM failed:`, err.message);
-    return {
-      completed: false,
-      response: `[execPM] Delegation received from ${fromAgent}, but response generation failed (${err.message}). The directive is logged; will retry on next tick.`,
-      threadTs: threadTs,
-      channel: channelId || AGENT.primaryChannel,
-      subResults: [],
-      agentId: AGENT_ID,
-      evidence: `LLM failure: ${err.message.slice(0, 100)}`,
-      timestamp: new Date().toISOString()
-    };
+    return delegationFailure({ errorClass: 'generation_failed', agentId: AGENT_ID, threadTs, channel: channelId || AGENT.primaryChannel });
   }
 // CEO BUILD (Oct 22, 2026): a returned failure (ok === false / null
   // response) is a FAILED delegation — the catch above only sees throws (F1).
   if (genOk === false || response == null) {
     return delegationFailure({ errorClass: genErrorClass, agentId: AGENT_ID, threadTs, channel: channelId || AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...teamSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   const cleanResponse = stripDelegations(response);
 
@@ -448,6 +509,11 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
 function init(app) {
   slackClient = app.client;
   console.log('[execPM] 🔵 Executive Secretary initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // Morning briefing: 8am MT = 14:00 UTC (winter) / 15:00 UTC (summer/MDT)
   cron.schedule('0 14 * * *', () =>

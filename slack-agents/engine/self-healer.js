@@ -3,7 +3,7 @@
 //
 // CEO PRINCIPLE (Jesse, Oct 4, 2026):
 // "If the self healer ever detects a need to nudge, it needs to look at the
-// MACF engine itself and you, yourself, should fix it to make that team member
+// Spokbot engine itself and you, yourself, should fix it to make that team member
 // able to do its job without nudging in the future."
 //
 // A "need to nudge" is a SYMPTOM. The disease is in the engine.
@@ -43,7 +43,7 @@ const AGENT_HEALTH_FILE = path.join(ENGINE_DIR, 'engine/.agent-health.json');
 // silently failed on every cycle.
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
-// ALL 11 MACF team members — tracked individually by the self-healer.
+// ALL 11 Spokbot team members — tracked individually by the self-healer.
 // When ANY member stops delivering, the CEO diagnoses the ROOT CAUSE
 // in the engine code and fixes it (not just nudges the agent).
 const TEAM_MEMBERS = [

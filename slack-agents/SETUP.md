@@ -18,7 +18,7 @@
 
 ## Design principle — mimic optimized human teams
 
-MACF's Slack organization follows how the best human teams use Slack, and every
+Spokbot's Slack organization follows how the best human teams use Slack, and every
 future change should too:
 
 - Channels are organized by **function/topic** (#marketing, #content, …) —
@@ -202,7 +202,7 @@ Two options:
 
 ### 5d. Create the team project
 
-Create a project called `MACF Team` (or per-team projects if you prefer).
+Create a project called `Spokbot Team` (or per-team projects if you prefer).
 Note its numeric project ID (visible in the project URL or via the API).
 
 ### 5e. Add environment variables
@@ -323,7 +323,7 @@ npm run dev
 ### DM channels
 
 A "DM channel" is any direct line between the end user and a member, or between
-members. The MACF recognizes three, and **all follow the same DM rules**
+members. The Spokbot recognizes three, and **all follow the same DM rules**
 (Part 6):
 
 - **Slack DMs** — `message.im` / `message.mpim` via this repo's bot.
@@ -359,7 +359,7 @@ user, on any DM channel, is a single consolidated step-by-step message:
    or go somewhere, include the direct link (or a button/widget where the
    channel supports one) so the action is one tap.
 
-This is the standard for all end-user communication in the MACF. It is also
+This is the standard for all end-user communication in the Spokbot. It is also
 injected into every agent's system prompt (`HUMAN_VOICE` in `config.js`), and
 the recognized channels are declared as `DM_CHANNELS` in `config.js`.
 

@@ -2,7 +2,7 @@
 
 **The open-source AI team that verifies its own work. Your models, your machine, your team.**
 
-Spokbot (formerly the Multi-Agent Communications Framework, MACF) is a 24/7 AI executive team that runs real business operations on your own infrastructure — and is only allowed to call something done when the outcome verifies at the source.
+Spokbot is a 24/7 AI executive team that runs real business operations on your own infrastructure — and is only allowed to call something done when the outcome verifies at the source.
 
 Spokbot is a persistent team of named AI agents with real roles that works around the clock the way a staffed company would: work is assigned as tickets, executed by the responsible agent, receipted, and audited against verified outcomes. You are the chairman. You make only the decisions only you can make; the team does the rest, and proves it. The same team — same personalities, memory, and skills — meets you on Slack, in Cursor, in Claude Desktop, or in any MCP-compatible assistant.
 
@@ -16,7 +16,7 @@ Spokbot is a persistent team of named AI agents with real roles that works aroun
 - **Managed like a real scrum team.** Every unit of work is a user story ("As a ...") with acceptance criteria and a difficulty score, built BDD-first, then TDD, with automated tests running on a schedule.
 - **Owner-controlled.** Nothing external — a send, a post, a purchase, a filing — happens outside your approval rules. It runs on your infrastructure (a free-tier instance is enough), so your data, your memory, and your audit trail stay yours.
 
-The full definition — every function, the outcome that counts for each, and the verification standard the system is audited against — lives in [MACF-DEFINITION-AND-VERIFICATION-SPEC.md](MACF-DEFINITION-AND-VERIFICATION-SPEC.md).
+The full definition — every function, the outcome that counts for each, and the verification standard the system is audited against — lives in [SPOKBOT-DEFINITION-AND-VERIFICATION-SPEC.md](SPOKBOT-DEFINITION-AND-VERIFICATION-SPEC.md).
 
 ---
 
@@ -66,8 +66,6 @@ framework serves any operator's team.
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 
 ---
-
-If Spokbot earns a place on your machine, a star is how the next crew finds it.
 
 ## Quick Start
 

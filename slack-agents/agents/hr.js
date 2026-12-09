@@ -1,10 +1,11 @@
-// agents/hr.js — Head of HR (@head-of-hr) | MACF Role: Skill Creator
+// agents/hr.js — Head of HR (@head-of-hr) | Spokbot Role: Skill Creator
 // Team capability: who the team needs, what skills they need, building those skills.
 // Owns the meta-skill function: identifying skill gaps, building new expert skill
 // lenses, improving existing ones. Runs a quarterly skills review.
 // Memory: isolated to hr namespace.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const fs = require('fs');
 const path = require('path');
 const { AGENTS } = require('../config');
@@ -12,6 +13,9 @@ const state = require('../utils/state');
 const { generateReport, generateWithTools } = require('../utils/anthropic');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 
 const AGENT = AGENTS.hr;
 const AGENT_ID = AGENT.id; // 'hr'
@@ -99,11 +103,25 @@ Respond as the Head of HR and skill creator. If they're describing a repeated st
 
 // ─── Handle delegation ────────────────────────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*(?:Head of HR|HR)\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   console.log(`[hr] Delegation from ${fromAgent}: ${request.slice(0, 80)}`);
 
   state.push(AGENT_ID, 'delegationLog', {
@@ -117,9 +135,11 @@ Respond as the Head of HR and skill creator. Apply the meta-skill rules: propose
 
   // TOOL EXECUTION (Oct 9, 2026): HR now has tools — can check URLs, read/write
   // files when building or reviewing skills.
+  const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
   const { response, toolResults, toolsUsed, ok, errorClass } = await generateWithTools({
     systemPrompt: AGENT.systemPrompt,
-    context,
+    context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+    memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
     maxTokens: 2000,
     agentId: AGENT_ID,
   });
@@ -129,7 +149,7 @@ Respond as the Head of HR and skill creator. Apply the meta-skill rules: propose
   if (ok === false || response == null) {
     return delegationFailure({ errorClass, agentId: AGENT_ID, threadTs, channel: AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   // POLLER IS SOLE POSTER (Oct 4, 2026 — architectural fix):
   // Do NOT post directly. Return the response for the poller to validate and post.
@@ -153,6 +173,11 @@ Respond as the Head of HR and skill creator. Apply the meta-skill rules: propose
 function init(app) {
   slackClient = app.client;
   console.log('[hr] 🧑‍💼 Head of HR initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // Quarterly skills review — 1st of Jan/Apr/Jul/Oct at 10am MT (16:00 UTC)
   cron.schedule('0 16 1 1,4,7,10 *', () =>

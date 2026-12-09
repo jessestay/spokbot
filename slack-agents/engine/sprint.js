@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MACF Sprint — 12-hour sprint planning + review/retrospective.
+ * Spokbot Sprint — 12-hour sprint planning + review/retrospective.
  *
  * Jesse (Oct 10, 2026): "Sprints are to be twice a day, every 12 hours."
  *

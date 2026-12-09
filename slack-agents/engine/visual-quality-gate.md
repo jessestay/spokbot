@@ -1,4 +1,4 @@
-# Visual Quality Gate — MACF Engine
+# Visual Quality Gate — Spokbot Engine
 
 Every social/blog image must pass this editorial filter BEFORE it reaches
 Jesse. Images are hooks, not decorations: the image must grab attention in

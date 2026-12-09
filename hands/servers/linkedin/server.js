@@ -84,7 +84,7 @@ app.get(["/", "/mcp"], async (req, res) => {
     delete transports[transport.sessionId];
   });
 
-  await createConfiguredServer().connect(transport); // MACF patch 2026-11-11: fresh McpServer per SSE connection (upstream shared-singleton crashes on any external connect)
+  await createConfiguredServer().connect(transport); // Spokbot patch 2026-11-11: fresh McpServer per SSE connection (upstream shared-singleton crashes on any external connect)
 });
 
 app.post(["/messages", "/mcp", "/"], async (req, res) => {

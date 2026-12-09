@@ -1,6 +1,6 @@
 # Spokbot Architecture
 
-**Spokbot** (formerly the Multi-Agent Communications Framework, MACF) — an
+**Spokbot** — an
 open-source, LLM-agnostic, local-first framework for running a persistent AI
 team: agents with defined roles take directives in Slack, delegate to each
 other, execute tools through MCP servers under per-role grants, and prove

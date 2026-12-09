@@ -232,7 +232,7 @@
     },
     {
       "id": "US-110",
-      "title": "As a business owner, I want the weekly content batch produced by the MACF team on the team's own schedule, so that Monday's drafts are the team's work and blockers surface the same day",
+      "title": "As a business owner, I want the weekly content batch produced by the Spokbot team on the team's own schedule, so that Monday's drafts are the team's work and blockers surface the same day",
       "story_points": 5,
       "acceptance_criteria": [
         "Given Monday 07:21 America/Denver, When the team content-batch timer fires, Then a directive is registered to the CCO, and a batch JSON exists in the agent sandbox and is posted to #content with no CEO authorship",
@@ -259,7 +259,7 @@
     },
     {
       "id": "US-111",
-      "title": "As Jesse (investor/chairman), I want the MACF team to submit job applications itself through its own browser execution seat, so that submissions do not depend on the CEO's personal browser.",
+      "title": "As Jesse (investor/chairman), I want the Spokbot team to submit job applications itself through its own browser execution seat, so that submissions do not depend on the CEO's personal browser.",
       "story_points": 13,
       "acceptance_criteria": [
         "Given a resume_ready candidate and a banked answer for every form question, When the submit timer runs, Then a submission is recorded in applications.jsonl with a portal confirmation reference and no CEO browser involved.",

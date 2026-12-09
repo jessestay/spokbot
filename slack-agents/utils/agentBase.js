@@ -1,4 +1,4 @@
-// utils/agentBase.js — Shared base rules for ALL MACF agents.
+// utils/agentBase.js — Shared base rules for ALL Spokbot agents.
 // Created Oct 7, 2026 (Jesse: "How can we standardize base rules and instructions
 // for all agents so we don't have to keep doing this for each agent?")
 //

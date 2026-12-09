@@ -75,16 +75,16 @@ opaque — adapters declare their own needs (`slackDm` wants `{client, agent}`;
   `ctx.baconChannelId`.
 - **muse-chat — STUB.** There is no programmatic mechanism in this runtime
   for a background process to push a message into Jesse's live Muse chat
-  (verified: device commands, bundled CLIs, and MACF expose no chat-posting
+  (verified: device commands, bundled CLIs, and Spokbot expose no chat-posting
   API). The adapter records to an inspectable outbox (`getOutbox()`) and
   returns `status:'stubbed'` with an explanatory detail. It never claims a
   delivery that did not happen. Cutover waits on a first-party Muse chat push
   API.
 
-## Bacon / MACF independence
+## Bacon / Spokbot independence
 
-Bacon and MACF remain fully independent: either installs and runs without the
-other, and neither ships inside the other. The comms bus lives in MACF; the
+Bacon and Spokbot remain fully independent: either installs and runs without the
+other, and neither ships inside the other. The comms bus lives in Spokbot; the
 Slice adapter is an optional plugin — a missing/unregistered Bacon changes
 nothing except that the `slice` surface isn't in the fan-out. Delivery
 continues on the remaining surfaces.

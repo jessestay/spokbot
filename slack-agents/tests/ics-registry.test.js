@@ -35,7 +35,7 @@ describe('getActiveCeoId', () => {
     },
   );
 
-  test('resolves the active CEO from the real MACF config', () => {
+  test('resolves the active CEO from the real Spokbot config', () => {
     // config.js: ACTING_CEO_ID='jarvis-jr' (set 2026-09-20, Claude Dispatch down)
     expect(realConfig.ACTING_CEO_ID).toBe('jarvis-jr');
     expect(registry.getActiveCeoId(realConfig)).toBe('jarvis-jr');

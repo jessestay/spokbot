@@ -1,6 +1,6 @@
 Feature: Weekly content batch produced by the team (US-110)
   As a business owner, I want the weekly content batch produced by the
-  MACF team on the team's own schedule, so that Monday's drafts are the
+  Spokbot team on the team's own schedule, so that Monday's drafts are the
   team's work and blockers surface the same day.
   (Acceptance suite: engine/tests/us-110-content-batch.test.js)
 

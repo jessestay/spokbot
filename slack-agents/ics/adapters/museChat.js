@@ -2,7 +2,7 @@
 //
 // There is no programmatic mechanism in this runtime for a background process
 // to push a message into Jesse's live Muse chat — paired-device commands and
-// the available CLIs expose no chat-posting API, and MACF itself has none.
+// the available CLIs expose no chat-posting API, and Spokbot itself has none.
 // So this adapter is an honest stub: it implements the adapter contract,
 // records every message to an inspectable outbox, and returns
 // {status:'stubbed'} — it never claims a delivery that did not happen.

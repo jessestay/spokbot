@@ -1,5 +1,5 @@
 #!/bin/bash
-# engine/install-schedules.sh — Ensure all MACF engine schedules exist.
+# engine/install-schedules.sh — Ensure all Spokbot engine schedules exist.
 #
 # Reads engine/schedules.json (the manifest) and verifies each declared
 # schedule exists in the runtime. Reports missing schedules with the exact

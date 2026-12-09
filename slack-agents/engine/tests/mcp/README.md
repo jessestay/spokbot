@@ -1,6 +1,6 @@
 # MCP connectivity tests — fail-first (TDD)
 
-Diagnosis-only probes for the MACF hands MCP path. Each test spawns the server
+Diagnosis-only probes for the Spokbot hands MCP path. Each test spawns the server
 **exactly as `hands/grants.json` configures it** (same command/args/env/cwd)
 through the real MCP SDK `StdioClientTransport`, runs `initialize` +
 `tools/list`, and passes ONLY when the full client → server path works end to

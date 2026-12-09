@@ -1,10 +1,11 @@
-// agents/cto.js — CTO (@cto) | MACF Role: Chief Technology Officer
+// agents/cto.js — CTO (@cto) | Spokbot Role: Chief Technology Officer
 // Technical architecture, engineering decisions, build oversight across all
-// of Jesse's projects (transkrybe, MACF engine, n8n, infrastructure),
+// of Jesse's projects (transkrybe, Spokbot engine, n8n, infrastructure),
 // code review, GitHub activity, and AI/ML strategy.
 // Memory: isolated to cto namespace.
 
 const cron = require('node-cron');
+const { autonomousDutiesEnabled } = require('../utils/autonomousDuties');
 const fs = require('fs');
 const path = require('path');
 const { AGENTS, CHANNELS } = require('../config');
@@ -12,6 +13,9 @@ const state = require('../utils/state');
 const { generateReport, generateWithTools } = require('../utils/anthropic');
 const { resolveChannel: _resolveChannel } = require('../utils/channels');
 const { relay, stripDelegations, delegationFailure } = require('../utils/delegation');
+const { parseDelegationForAgent } = require('../utils/delegationHeader');
+const { runExplicitDelegation } = require('../utils/subDelegation');
+const { buildMemoryInjectionSafe, appendMemoryContext } = require('../utils/memoryInjection');
 
 const AGENT = AGENTS.cto;
 const AGENT_ID = AGENT.id; // 'cto'
@@ -52,7 +56,7 @@ async function postWeeklyTechStatus() {
 Weekly technical status for Jesse Stay's operation.
 
 You are CTO across ALL of Jesse's technical work — not just one project. Active areas include:
-- MACF engine (Slack agent infrastructure, poller, self-healer, delivery verification)
+- Spokbot engine (Slack agent infrastructure, poller, self-healer, delivery verification)
 - n8n workflows and migrations
 - transkrybe.com (Next.js frontend, Modal/Python backend for AI transcription. GitHub: jessestay/transkrybe) — one project among several
 - Infrastructure reliability, GitHub activity, AI/ML strategy
@@ -101,11 +105,25 @@ Respond as CTO. Be direct about trade-offs. If there's a cleaner architectural p
 
 // ─── Handle delegation ────────────────────────────────────────────────────────
 async function handleDelegation(messageText, visitedAgents = new Set(), channelId = null, threadTs = null) {
-  const match = messageText.match(/\[from:\s*(.+?)\s*→\s*CTO\]\s*(.+)/si);
+  const match = parseDelegationForAgent(messageText, AGENT_ID);
   if (!match) return false;
 
-  const fromAgent = match[1].trim();
-  const request = match[2].trim();
+
+  const fromAgent = match.from;
+  const request = match.request;
+  // US-FW-052 (US-132): an explicitly ordered sub-delegation executes
+  // BEFORE generation, through the relay, and its completed result is
+  // folded into this agent's context — the handoff itself happens,
+  // not just a prose credit after the fact (Gate 2 #7 root cause).
+  const explicitDelegation = await runExplicitDelegation({
+    requestText: request, fromAgentId: AGENT_ID,
+    relayFn: (t, f) => relay(t, f, visitedAgents, channelId),
+  }).catch(() => ({ delegated: false }));
+  const preSubResults = explicitDelegation && explicitDelegation.delegated ? (explicitDelegation.subResults || []) : [];
+  const subDelegationContext = !explicitDelegation || !explicitDelegation.delegated ? '' : (preSubResults.length
+    ? `\n\nA sub-delegation ordered in this request has ALREADY been executed: ${preSubResults.map(s => { const b = s.result && s.result.response ? String(s.result.response).replace(/^\[from:[^\]]+\]\s*/i, '') : ''; return `${s.agentId} returned: "${b}"`; }).join('; ')} — fold this real result into your reply and name who provided it.`
+    : `\n\nA sub-delegation ordered in this request was attempted but did NOT complete — say so honestly in your reply; do not credit the other Bot with any result.`);
+
   console.log(`[cto] Delegation from ${fromAgent}: ${request.slice(0, 80)}`);
 
   state.push(AGENT_ID, 'delegationLog', {
@@ -115,9 +133,11 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   const context = `Technical request from ${fromAgent}: "${request}"\nExecute this request with your tools and return evidence: what you did, the artifacts produced (file paths, URLs, command output), and how you verified the result. Assess only what you cannot execute, and name the exact blocker for that part in one line.`;
   // TOOL EXECUTION (Oct 9, 2026): CTO now has tools — can check URLs, write files,
   // build artifacts. This replaces the pure-text "no tool execution" path.
+  const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
   const { response, toolResults, toolsUsed, ok, errorClass } = await generateWithTools({
     systemPrompt: AGENT.systemPrompt,
-    context,
+    context: appendMemoryContext(context + subDelegationContext, memoryInjection),
+    memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
     maxTokens: 2000,
     agentId: AGENT_ID,
   });
@@ -127,7 +147,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   if (ok === false || response == null) {
     return delegationFailure({ errorClass, agentId: AGENT_ID, threadTs, channel: AGENT.primaryChannel });
   }
-  const subResults = await relay(response, AGENT_ID, visitedAgents, channelId);
+  const subResults = [...preSubResults, ...(await relay(response, AGENT_ID, visitedAgents, channelId))];
 
   // POLLER IS SOLE POSTER (Oct 4, 2026 — architectural fix):
   // Do NOT post directly. Return the response for the poller to validate and post.
@@ -151,6 +171,11 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
 function init(app) {
   slackClient = app.client;
   console.log('[cto] 🖥️  CTO initialized');
+  // Autonomous duties arm only in a host process (utils/autonomousDuties.js):
+  // when this init is relay wiring inside a directive-poll cycle, duties stay
+  // off — in the poller, directives own the model.
+  if (!autonomousDutiesEnabled()) return;
+
 
   // Weekly tech status — Mondays at 9am MT (15:00 UTC)
   cron.schedule('0 15 * * 1', () =>

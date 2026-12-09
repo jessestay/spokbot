@@ -1,11 +1,11 @@
-# MACF LLM Management — Local Tier Runtimes & Routing
+# Spokbot LLM Management — Local Tier Runtimes & Routing
 
 **Date:** 2026-10-22
 **Status:** Production on macf-server (Oracle), gateway `macf-gateway` (LiteLLM, :4000)
 
 ## (a) The feature
 
-MACF's local inference tiers are **runtime-swappable**. The gateway does not
+Spokbot's local inference tiers are **runtime-swappable**. The gateway does not
 hard-code a local inference engine: each local tier is served by a pluggable
 runtime, and switching runtimes is a config change, not a code change.
 

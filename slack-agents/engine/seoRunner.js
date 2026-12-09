@@ -61,7 +61,7 @@
  *     the patch over the task's current writable state before POSTing,
  *     the same pattern utils/vikunja.js already used.
  *   - NO DIRECTIVE: a Vikunja assignment alone never reaches an agent —
- *     MACF agents execute Slack directives ([from: CEO → Agent] in a
+ *     Spokbot agents execute Slack directives ([from: CEO → Agent] in a
  *     scanned channel). When (and only when) this loop creates a NEW fix
  *     task, it now also posts a directive to the task's owning seat (the
  *     CTO, the runner's assignee) via the ticket-triage mechanism, so the
@@ -163,7 +163,7 @@ function fetchUrl(url, redirects = 5) {
     // for these hosts while IPv4 returns the real sites (root-caused Oct 28,
     // 2026 — curl -4 = 200, curl -6 = dead, default node fetch = 404). Without
     // it the runner audits a phantom outage and can never verify a fix.
-    const req = lib.get(url, { headers: { 'User-Agent': 'MACF-SEORunner/1.0 (+staynalive.com)' }, timeout: 15000, family: 4 }, (res) => {
+    const req = lib.get(url, { headers: { 'User-Agent': 'Spokbot-SEORunner/1.0 (+staynalive.com)' }, timeout: 15000, family: 4 }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
         return resolve(fetchUrl(new URL(res.headers.location, url).href, redirects - 1));
