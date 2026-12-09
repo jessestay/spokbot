@@ -39,12 +39,15 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-guided-export.ps1` | Drives Brave's own password export for the owner (US-DS-23): opens Brave at the Password Manager settings page over CDP, clicks Download file, then watches the download folder and hands the file to the US-DS-19 import. The Windows authentication prompt is a hard stop — Worf never types, stores, or bypasses the owner's OS credential. Non-interactive, JSON state lines on stdout; this is the entry point the GUI installer checkbox invokes |
 | `src/worf-import-export.ps1` | Imports a password export the owner personally produced (US-DS-19): format-detect, never-overwrite store via the vault, registry rebuild + presence proof, plaintext destroyed on success; also imports one-time-code seeds (US-DS-22) as `totp`-class keys |
 | `src/worf-common.ps1` (TOTP) | RFC 6238 code generation + otpauth parse/build helpers live with the shared helpers (US-DS-22); the `totp_code` action in `worf-server.ps1` uses them |
+| `src/worf-common.ps1` (clients) | The authorized-clients store (US-DS-25): per-AI credentials (id, display name, tier) in their own age-encrypted store (`state\clients.age`), resolved fresh on every request so a revocation lands on the very next call; the audit `requester` names the client id |
+| `src/worf-mcp/` | Worf's MCP interface (US-DS-25): a zero-dependency Node MCP server on stdio (`server.js`) wrapping the steward's action surface for AI clients, a feature-toggle helper (`worf-mcp-helper.ps1`, the US-DS-21 functions the GUI also uses), a guided-export launcher (`worf-mcp-guided-launcher.ps1`), and its own README with the client config snippet. No tool returns a value or a one-time code — `worf_fill_totp` fills the code in place |
 | `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
 | `config/` | Example policy, registry, bank-inventory, and metadata-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |
 | `tests/worf-import-tests.ps1` | BDD/TDD suite for credential intake (US-DS-19/US-DS-20), with `us-ds-19-export-import.feature` and `us-ds-20-register-at-use.feature` as the scenario files; live layer uses fake `.test` entries and cleans up after itself |
 | `tests/worf-totp-tests.ps1` | BDD/TDD suite for one-time codes (US-DS-22), with `us-ds-22-totp.feature` as the scenario file; TOTP math proven against the RFC 6238 vectors at fixed times, live layer uses fake `.test` entries and cleans up after itself |
 | `tests/worf-guided-export-tests.ps1` | BDD/TDD suite for the guided export (US-DS-23), with `us-ds-23-guided-export.feature` as the scenario file; the launch test stops at the export page with the button present (no test clicks Download file or produces a real export), the watch layer uses fixture CSVs and cleans up after itself |
+| `tests/worf-mcp-tests.ps1` | BDD/TDD suite for the MCP interface (US-DS-25), with `us-ds-25-mcp-interface.feature` as the scenario file and `worf-mcp-driver.mjs` as the stdio scenario driver: handshake + exact tool list, tier refusals on both sides, the client register → use → revoke lifecycle, a no-see scan of every tool response against real test values and generated codes, lockout after repeated auth failures, and log purity across the audit, server, and MCP logs |
 | `src/Install-Worf.ps1` | The Worf installer / upgrader (US-DS-29): lays down the program files from the source tree, seeds state only where missing (an upgrade never overwrites owner state), registers the `Worf-DataSteward` task and restarts the service onto the new files, creates the GUI Start Menu shortcut when `worf-gui-open.ps1` is present, and registers the per-user (HKCU) Add/Remove Programs entry with DisplayVersion read from the live service's `/health`. Idempotent — running it again is the upgrade path. `-RunGuidedExport` is the switch the GUI install checkbox passes |
 | `src/Uninstall-Worf.ps1` | The Worf uninstaller (US-DS-29): removes the task, shortcut, program files, and the Add/Remove Programs entry. The default mode preserves the vault and state; `-Purge` removes them too, and the mode that ran is printed plainly. Pointed at the live install root it refuses unless the run carries `-ForceLive` or arrives through the Add/Remove Programs entry itself (`-FromArp`) |
 | `tests/worf-installer-tests.ps1` | BDD/TDD suite for the installer (US-DS-29), with `us-ds-29-installer.feature` as the scenario file; the full install → ARP read-back → re-install → preserve-uninstall → purge-uninstall cycle runs against a throwaway root with its own task name, port, and test entry, and the live layer is read-only plus the live-root refusal — the suite never uninstalls the live install |
@@ -90,6 +93,17 @@ state preserved unless `-Purge`). The manual steps it automates:
     `consent_source`, `jurisdiction`) → metadata-only registration of an
     item whose value lives outside the desktop vault (see below). Any
     value-like field in the payload is refused by name and never stored.
+  - `fill_totp` with `key`, `target` → generates the current one-time
+    code for a `totp`-class key and types it in place, exactly like
+    `fill_on_desktop` (US-DS-25). Owner-only. The response carries the
+    outcome and `seconds_remaining` — never the code.
+  - `list_clients` → authorized AI clients (US-DS-25): id, name, tier,
+    and timestamps. Metadata only — never a credential.
+  - `register_client` with `name`, `tier` → issues a new per-AI
+    credential (owner-only). The credential is returned **once**, in
+    this receipt; it is stored encrypted and never shown again.
+  - `revoke_client` with `client` → flags a client revoked (owner-only);
+    its credential stops resolving on the very next request.
 
 ## The bank vault (Phase 2 slice — US-DS-13…17)
 
@@ -156,6 +170,40 @@ records a **metadata-only** entry in a third age-encrypted store
   `presence_check` answers `present: true` for them (the item exists under
   Worf's governance; its value lives elsewhere), and the owner reads the
   entries back via `list_inventory`'s `registered_entries`.
+
+## The MCP interface and authorized AI clients (US-DS-25)
+
+Worf's purpose, in the owner's words: other AI models — cloud models
+included — hand secure data handling to Worf so they never have to see
+or get access to the data, and Worf works only for approved, authorized
+AIs. **Worf is the hands, never the window.**
+
+- **Per-AI allowlist.** Each authorized AI gets its own issued
+  credential (identity + tier: `crew` or `owner`) in the encrypted
+  authorized-clients store — not one shared token. The owner lists,
+  adds, and revokes clients (`list_clients` / `register_client` /
+  `revoke_client`, mirrored by the GUI's Authorized AIs panel); the
+  store is read fresh on every request, so revocation is immediate,
+  and audit lines name the client id, never its credential. Worf's
+  legacy crew/owner tokens remain the owner's built-in credentials.
+- **The no-see principle governs every MCP tool.** Fill returns
+  confirmation, import returns counts, list/presence return metadata.
+  There is no code-returning MCP tool at all: `worf_fill_totp`
+  generates the one-time code inside the steward and types it in
+  place, returning only the outcome and the seconds left in its
+  window. (The owner's direct desktop `totp_code` is unchanged — it
+  is not part of the MCP surface.) A suite test drives every tool
+  with real test keys and scans every response for the stored value
+  and for generated codes; neither may appear.
+- **Tiered authorization on both sides.** Metadata tools accept any
+  valid credential; tools that use or move credential material or
+  change state require the owner tier. The MCP server refuses a crew
+  credential first (`owner_tier_required`); the steward independently
+  refuses too (`owner_required`). The credential travels only in the
+  client's `WORF_MCP_TOKEN` environment variable — never a command-line
+  argument, never logged. Five consecutive auth failures lock the
+  server out (60s, doubling to a 300s cap). Transport is stdio only;
+  the server opens no network listener.
 
 ## What is NOT in this repo
 

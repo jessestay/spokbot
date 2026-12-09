@@ -20,6 +20,8 @@ param(
   [string]$BasisSubject,
   [string]$ConsentSource,
   [string]$Jurisdiction,
+  [string]$Client,
+  [string]$Tier,
   [switch]$AsOwner,
   [string]$Root       = (Join-Path $env:USERPROFILE 'data-steward'),
   [int]   $Port       = 23911,
@@ -47,6 +49,10 @@ if ($Basis)         { $bodyObj['basis'] = $Basis }
 if ($BasisSubject)  { $bodyObj['basis_subject'] = $BasisSubject }
 if ($ConsentSource) { $bodyObj['consent_source'] = $ConsentSource }
 if ($Jurisdiction)  { $bodyObj['jurisdiction'] = $Jurisdiction }
+# Client administration (US-DS-25): the client id to revoke, and the
+# tier to register (the display name rides the existing -Name field).
+if ($Client) { $bodyObj['client'] = $Client }
+if ($Tier)   { $bodyObj['tier'] = $Tier }
 $body = $bodyObj | ConvertTo-Json -Compress
 
 try {

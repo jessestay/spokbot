@@ -25,6 +25,19 @@ function Get-WorfPolicyDecision {
   if ($Action -eq 'list_classes') {
     return @{ decision = 'allow'; reason = 'ok'; class = $null }
   }
+  if ($Action -eq 'list_clients') {
+    # Authorized-clients metadata (US-DS-25): names, tiers, and activity
+    # timestamps only - never a credential. Any authenticated role.
+    return @{ decision = 'allow'; reason = 'ok'; class = $null }
+  }
+  if ($Action -in @('register_client', 'revoke_client')) {
+    # Client administration (US-DS-25) issues and revokes credentials:
+    # owner-only, decided before any key or class logic.
+    if ($Role -ne 'owner') {
+      return @{ decision = 'blocked'; reason = 'owner_required'; class = $null }
+    }
+    return @{ decision = 'allow'; reason = 'ok'; class = $null }
+  }
   if ($Action -eq 'list_inventory' -or $Action -eq 'verify_inventory_entry') {
     # Banking inventory actions (US-DS-15/16): the class is banking by
     # definition - owner-only, including listing. No registry key is
@@ -64,6 +77,13 @@ function Get-WorfPolicyDecision {
   }
   if (($Policy.ownerOnlyClasses -contains $class) -and ($Role -ne 'owner')) {
     return @{ decision = 'blocked'; reason = 'owner_only_class'; class = $class }
+  }
+  if ($Action -eq 'fill_totp' -and $Role -ne 'owner') {
+    # fill_totp (US-DS-25) generates a one-time code and types it in
+    # place. Using credential material is owner-tier on every surface,
+    # so a crew caller is refused even though the code itself is never
+    # returned to anyone over MCP.
+    return @{ decision = 'blocked'; reason = 'owner_required'; class = $class }
   }
   return @{ decision = 'allow'; reason = 'ok'; class = $class }
 }

@@ -14,6 +14,7 @@ function Get-WorfPaths {
     Policy    = (Join-Path $Root 'state\policy.json')
     Features  = (Join-Path $Root 'state\features.json')
     TokensAge = (Join-Path $Root 'state\worf-tokens.age')
+    Clients   = (Join-Path $Root 'state\clients.age')
     BankInventory = (Join-Path $Root 'state\bank-inventory.age')
     MetadataInventory = (Join-Path $Root 'state\metadata-inventory.age')
     AuditLog  = (Join-Path $Root 'logs\audit.jsonl')
@@ -522,4 +523,180 @@ function Get-WorfTotpCode {
   $code = ($binary % $mod).ToString().PadLeft($Digits, '0')
   $remaining = $Period - [int]($UnixTime % $Period)
   return @{ code = $code; seconds_remaining = $remaining }
+}
+
+# ------------------------------------------------------- authorized clients
+# The authorized-clients store (US-DS-25) extends Worf's token system
+# from two shared tokens to per-AI credentials. Each entry is one
+# owner-approved AI client: a display name, a tier ('crew' or 'owner'),
+# and its own issued credential. The store is age-encrypted at rest to
+# the vault recipient, written with the same pattern as the banking and
+# metadata inventories. A credential is a value under every rule in
+# this file: it exists in process memory only, and no function here
+# writes one to disk in plaintext, to a log, or to any output stream.
+# The single exception in the whole system is the register_client
+# receipt in worf-server.ps1, which hands a NEWLY generated credential
+# to the owner-tier caller who issued it, exactly once.
+#
+# Revocation is a flag on the entry, never a deletion: the audit trail
+# keeps naming the client, and a revoked credential resolves to nothing.
+
+function New-WorfClientToken {
+  # 256 bits of randomness, base64url-encoded (43 chars, no padding).
+  $bytes = New-Object byte[] 32
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+  return ([Convert]::ToBase64String($bytes) -replace '\+', '-' -replace '/', '_' -replace '=+$', '')
+}
+
+function Test-WorfClientEntry {
+  # Validate one authorized-client entry. Returns $null when valid,
+  # else a reason. Fail closed: anything outside the schema - above all
+  # a missing credential or an unknown tier - is never stored.
+  param([psobject]$Entry)
+  if ($null -eq $Entry) { return 'invalid_client' }
+  $allowed = @('id', 'name', 'tier', 'token', 'created_at', 'revoked', 'revoked_at', 'last_used_at')
+  foreach ($p in $Entry.PSObject.Properties) {
+    if ($allowed -notcontains $p.Name.ToLower()) { return 'invalid_client' }
+  }
+  if (-not $Entry.id -or ([string]$Entry.id) -notmatch '^[a-z0-9][a-z0-9\-]{1,60}$') { return 'invalid_client' }
+  if (-not $Entry.name) { return 'invalid_client' }
+  if ($Entry.tier -notin @('crew', 'owner')) { return 'invalid_client' }
+  if (-not $Entry.token -or ([string]$Entry.token).Length -lt 32) { return 'invalid_client' }
+  if (-not $Entry.created_at) { return 'invalid_client' }
+  if ($Entry.revoked -notin @($true, $false)) { return 'invalid_client' }
+  return $null
+}
+
+function Read-WorfClients {
+  # Decrypt the authorized-clients store in memory. Returns the parsed
+  # store object; a MISSING store is an empty allowlist (no clients
+  # registered yet), while an existing but unreadable store returns
+  # $null so client credentials fail closed.
+  param([string]$Path, [string]$KeyFile)
+  if (-not (Test-Path $Path)) {
+    return [pscustomobject]@{ version = 1; clients = @() }
+  }
+  if (-not (Test-Path $KeyFile)) { return $null }
+  $age = Get-AgeExe
+  if (-not (Test-Path $age)) { return $null }
+  $lines = & $age --decrypt -i $KeyFile $Path 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $lines) { return $null }
+  try {
+    $store = (($lines -join "`n") | ConvertFrom-Json)
+    if ($null -eq $store -or $null -eq $store.clients) { return $null }
+    return $store
+  } catch { return $null }
+}
+
+function Write-WorfClients {
+  # Validate every entry, then encrypt the store to the vault recipient
+  # and atomically replace it. Returns @{ ok; reason }.
+  param([string]$Path, [string]$KeyFile, [psobject]$Store)
+  if ($null -eq $Store -or $null -eq $Store.clients) { return @{ ok = $false; reason = 'invalid_client' } }
+  foreach ($e in @($Store.clients)) {
+    $bad = Test-WorfClientEntry $e
+    if ($bad) { return @{ ok = $false; reason = $bad } }
+  }
+  $recipient = Get-WorfAgeRecipient -KeyFile $KeyFile
+  if (-not $recipient) { return @{ ok = $false; reason = 'recipient_unavailable' } }
+  $age = Get-AgeExe
+  if (-not (Test-Path $age)) { return @{ ok = $false; reason = 'age_unavailable' } }
+  $dir = Split-Path $Path -Parent
+  $tmpJson = Join-Path $dir 'clients.tmp.json'
+  $tmpAge  = Join-Path $dir 'clients.tmp.age'
+  try {
+    ($Store | ConvertTo-Json -Depth 6) | Set-Content -Path $tmpJson -Encoding UTF8
+    & $age -r $recipient -o $tmpAge $tmpJson 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmpAge)) { return @{ ok = $false; reason = 'encryption_failed' } }
+    Move-Item -Force $tmpAge $Path
+    return @{ ok = $true; reason = 'ok' }
+  } finally {
+    if (Test-Path $tmpJson) { Remove-Item $tmpJson -Force }
+    if (Test-Path $tmpAge)  { Remove-Item $tmpAge -Force }
+  }
+}
+
+function Invoke-WorfClientRegister {
+  # In-memory registration mutation (US-DS-25). Generates the client's
+  # credential and appends the entry; the caller persists and returns
+  # the credential ONCE in the issuance receipt. The id is a slug of
+  # the display name plus a random suffix, so two clients may share a
+  # display name without colliding. Returns @{ ok; reason; entry }.
+  param([psobject]$Store, [string]$Name, [string]$Tier)
+  if ($null -eq $Store -or $null -eq $Store.clients) { return @{ ok = $false; reason = 'invalid_client'; entry = $null } }
+  if (-not $Name -or $Name.Trim().Length -eq 0 -or $Name.Length -gt 80) { return @{ ok = $false; reason = 'invalid_client'; entry = $null } }
+  if ($Tier -notin @('crew', 'owner')) { return @{ ok = $false; reason = 'invalid_client'; entry = $null } }
+  $slug = ($Name.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+  if ($slug.Length -gt 40) { $slug = $slug.Substring(0, 40).Trim('-') }
+  if ($slug -eq '') { $slug = 'client' }
+  $existing = @{}
+  foreach ($e in @($Store.clients)) { $existing[[string]$e.id] = $true }
+  $id = $null
+  for ($i = 0; $i -lt 20 -and -not $id; $i++) {
+    $suffixBytes = New-Object byte[] 3
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($suffixBytes) } finally { $rng.Dispose() }
+    $candidate = '{0}-{1}' -f $slug, ([BitConverter]::ToString($suffixBytes) -replace '-', '').ToLower()
+    if (-not $existing.ContainsKey($candidate)) { $id = $candidate }
+  }
+  if (-not $id) { return @{ ok = $false; reason = 'id_generation_failed'; entry = $null } }
+  $entry = [pscustomobject]@{
+    id           = $id
+    name         = $Name
+    tier         = $Tier
+    token        = (New-WorfClientToken)
+    created_at   = (Get-Date).ToUniversalTime().ToString('o')
+    revoked      = $false
+    revoked_at   = $null
+    last_used_at = $null
+  }
+  $bad = Test-WorfClientEntry $entry
+  if ($bad) { return @{ ok = $false; reason = $bad; entry = $null } }
+  $Store.clients = @($Store.clients) + $entry
+  return @{ ok = $true; reason = 'ok'; entry = $entry }
+}
+
+function Invoke-WorfClientRevoke {
+  # In-memory revocation mutation (US-DS-25). Marks the entry revoked;
+  # the entry stays (the audit trail keeps its name) and its credential
+  # stops resolving immediately. Revoking an already-revoked client is
+  # a done no-op (changed = $false). Returns @{ ok; reason; entry; changed }.
+  param([psobject]$Store, [string]$ClientId)
+  if ($null -eq $Store -or $null -eq $Store.clients -or -not $ClientId) { return @{ ok = $false; reason = 'invalid_client'; entry = $null; changed = $false } }
+  $entry = $null
+  foreach ($e in @($Store.clients)) { if ($e.id -eq $ClientId) { $entry = $e; break } }
+  if ($null -eq $entry) { return @{ ok = $false; reason = 'client_not_found'; entry = $null; changed = $false } }
+  if ($entry.revoked -eq $true) { return @{ ok = $true; reason = 'ok'; entry = $entry; changed = $false } }
+  $entry.revoked = $true
+  $entry.revoked_at = (Get-Date).ToUniversalTime().ToString('o')
+  return @{ ok = $true; reason = 'ok'; entry = $entry; changed = $true }
+}
+
+function Resolve-WorfClient {
+  # Map a presented credential to its authorized-client entry, or $null.
+  # Revoked entries never resolve. Comparison is constant-work per entry
+  # (Test-TokenEqual), as with the steward's own tokens.
+  param([string]$Token, [psobject]$Store)
+  if (-not $Token -or $null -eq $Store -or $null -eq $Store.clients) { return $null }
+  foreach ($e in @($Store.clients)) {
+    if ($e.revoked -eq $true) { continue }
+    if (Test-TokenEqual $Token ([string]$e.token)) { return $e }
+  }
+  return $null
+}
+
+function Resolve-WorfRequester {
+  # Resolve a presented credential to @{ role; requester; client }.
+  # The steward's own tokens resolve first (role and requester both the
+  # role name, exactly as Resolve-WorfRole has always reported them);
+  # an authorized client's credential resolves to its tier as the role
+  # and its client id as the requester, so policy and audit see WHO is
+  # asking. Anything else is anonymous.
+  param([string]$Token, [hashtable]$Tokens, [psobject]$Clients)
+  $role = Resolve-WorfRole -Token $Token -Tokens $Tokens
+  if ($role) { return @{ role = $role; requester = $role; client = $null } }
+  $entry = Resolve-WorfClient -Token $Token -Store $Clients
+  if ($null -ne $entry) { return @{ role = [string]$entry.tier; requester = [string]$entry.id; client = $entry } }
+  return @{ role = $null; requester = 'anonymous'; client = $null }
 }

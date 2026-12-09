@@ -10,12 +10,29 @@
 #   GET  /health   -> { status, service, version }            (no auth)
 #   POST /request  -> header X-Worf-Token, JSON body:
 #        { action: 'presence_check' | 'fill_on_desktop' | 'totp_code' |
-#                  'list_classes' | 'list_inventory' |
-#                  'verify_inventory_entry' | 'register_inventory_entry',
+#                  'fill_totp' | 'list_classes' | 'list_inventory' |
+#                  'verify_inventory_entry' | 'register_inventory_entry' |
+#                  'list_clients' | 'register_client' | 'revoke_client',
 #          key: '<registry key name>', target: 'dry-run' | 'focused-window',
 #          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>',
 #          class / name / account / location / basis / basis_subject /
-#          consent_source / jurisdiction: '<registration metadata, US-DS-18>' }
+#          consent_source / jurisdiction: '<registration metadata, US-DS-18>',
+#          client: '<authorized client id>', tier: 'crew' | 'owner'
+#                  '<client administration, US-DS-25>' }
+#
+# Authorized clients (US-DS-25): beside the steward's own crew/owner
+# tokens, the service accepts per-AI credentials from the encrypted
+# authorized-clients store (state\clients.age). The store is read FRESH
+# on every request - no cached identity outlives a revocation - and the
+# audit requester names the client id, never its credential. register_
+# client returns a newly issued credential exactly once, in its receipt
+# to the owner-tier caller; list_clients returns metadata only.
+#
+# fill_totp (US-DS-25) generates the current code for a 'totp' class key
+# and types it in place, exactly like fill_on_desktop types a stored
+# value: the response carries the outcome and the seconds left in the
+# code's window, never the code. It exists so MCP clients can hand a
+# one-time-code step to Worf without ever seeing the code.
 #
 # totp_code (US-DS-22) generates the current one-time code for a key in
 # the 'totp' class from its stored seed, read in-process only. The
@@ -171,8 +188,14 @@ function Invoke-WorfRequest($Req) {
 
   $token = $null
   if ($Req.Headers.ContainsKey('x-worf-token')) { $token = $Req.Headers['x-worf-token'] }
-  $role = Resolve-WorfRole -Token $token -Tokens $tokens
-  $requester = if ($role) { $role } else { 'anonymous' }
+  # Authorized clients (US-DS-25): the clients store is read FRESH on
+  # every request, so a revocation takes effect on the very next call -
+  # there is no cached "logged in" state anywhere in the service.
+  $clientsStore = Read-WorfClients -Path $paths.Clients -KeyFile $AgeKeyFile
+  $who = Resolve-WorfRequester -Token $token -Tokens $tokens -Clients $clientsStore
+  $role = $who.role
+  $requester = $who.requester
+  $clientEntry = $who.client
 
   $body = $null
   try { $body = $Req.Body | ConvertFrom-Json } catch { $body = $null }
@@ -196,6 +219,11 @@ function Invoke-WorfRequest($Req) {
   $regBasisSubj  = if ($body.PSObject.Properties.Name -contains 'basis_subject')  { [string]$body.basis_subject }  else { $null }
   $regConsent    = if ($body.PSObject.Properties.Name -contains 'consent_source') { [string]$body.consent_source } else { $null }
   $regJurisdict  = if ($body.PSObject.Properties.Name -contains 'jurisdiction')   { [string]$body.jurisdiction }   else { $null }
+  # Client administration (US-DS-25): the client id to revoke, and the
+  # display name + tier to register. Metadata only - a credential is
+  # never accepted from a request body; it is generated server-side.
+  $clientIdField = if ($body.PSObject.Properties.Name -contains 'client') { [string]$body.client } else { $null }
+  $clientTier    = if ($body.PSObject.Properties.Name -contains 'tier')   { [string]$body.tier }   else { $null }
 
   $decision = Get-WorfPolicyDecision -Registry $registry -Policy $policy -Role $role -Key $key -Action $action -Class $bodyClass
   $class = $decision.class
@@ -213,6 +241,26 @@ function Invoke-WorfRequest($Req) {
     return
   }
 
+  # Authorized-client activity (US-DS-25): stamp last_used_at on the
+  # freshly read store, throttled to one write per minute per client. A
+  # failed stamp never fails the request - the audit log is the system
+  # of record; this field is a convenience for the owner's review.
+  if ($null -ne $clientEntry -and $null -ne $clientsStore) {
+    try {
+      $touch = $true
+      if ($clientEntry.last_used_at) {
+        $lastTouch = [DateTime]::MinValue
+        if ([DateTime]::TryParse([string]$clientEntry.last_used_at, [ref]$lastTouch)) {
+          if (((Get-Date).ToUniversalTime() - $lastTouch.ToUniversalTime()).TotalSeconds -lt 60) { $touch = $false }
+        }
+      }
+      if ($touch) {
+        $clientEntry.last_used_at = (Get-Date).ToUniversalTime().ToString('o')
+        [void](Write-WorfClients -Path $paths.Clients -KeyFile $AgeKeyFile -Store $clientsStore)
+      }
+    } catch { }
+  }
+
   switch ($action) {
     'list_classes' {
       $grouped = @{}
@@ -224,6 +272,90 @@ function Invoke-WorfRequest($Req) {
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; classes = $grouped }
+    }
+    'list_clients' {
+      # Authorized-clients metadata (US-DS-25): id, display name, tier,
+      # and timestamps only. The credential field is never copied into
+      # a response - this list is how the owner reviews who may ask.
+      if ($null -eq $clientsStore) {
+        $audit.result = 'blocked'; $audit.reason = 'clients_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'clients_unavailable'; action = $action }
+        return
+      }
+      $clientMeta = @()
+      foreach ($e in @($clientsStore.clients)) {
+        $clientMeta += [pscustomobject]@{
+          id = [string]$e.id; name = [string]$e.name; tier = [string]$e.tier
+          created_at = $e.created_at; revoked = [bool]$e.revoked
+          revoked_at = $e.revoked_at; last_used_at = $e.last_used_at
+        }
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; clients = $clientMeta }
+    }
+    'register_client' {
+      # Issue a new per-AI credential (US-DS-25). Owner-only by policy.
+      # The credential is generated here, persisted encrypted, and
+      # returned ONCE in this receipt to the owner-tier caller who
+      # issued it; if the store write fails, the credential is dropped
+      # with the request and never leaves the service.
+      if ($null -eq $clientsStore) {
+        $audit.result = 'blocked'; $audit.reason = 'clients_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'clients_unavailable'; action = $action }
+        return
+      }
+      $reg = Invoke-WorfClientRegister -Store $clientsStore -Name $regName -Tier $clientTier
+      if (-not $reg.ok) {
+        $audit.result = 'blocked'; $audit.reason = $reg.reason; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $reg.reason; action = $action }
+        return
+      }
+      $w = Write-WorfClients -Path $paths.Clients -KeyFile $AgeKeyFile -Store $clientsStore
+      if (-not $w.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'clients_write_failed'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'clients_write_failed'; action = $action }
+        return
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; client = [string]$reg.entry.id; name = [string]$reg.entry.name; tier = [string]$reg.entry.tier; token = [string]$reg.entry.token }
+      $reg.entry.token = $null
+    }
+    'revoke_client' {
+      # Revoke one client's credential (US-DS-25). Owner-only by policy.
+      # The entry stays in the store, flagged revoked, so past audit
+      # lines keep their meaning; the credential stops resolving on the
+      # very next request because the store is read fresh per request.
+      if ($null -eq $clientsStore) {
+        $audit.result = 'blocked'; $audit.reason = 'clients_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'clients_unavailable'; action = $action }
+        return
+      }
+      $rev = Invoke-WorfClientRevoke -Store $clientsStore -ClientId $clientIdField
+      if (-not $rev.ok) {
+        $audit.result = 'blocked'; $audit.reason = $rev.reason; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $rev.reason; action = $action }
+        return
+      }
+      if ($rev.changed) {
+        $w = Write-WorfClients -Path $paths.Clients -KeyFile $AgeKeyFile -Store $clientsStore
+        if (-not $w.ok) {
+          $audit.result = 'blocked'; $audit.reason = 'clients_write_failed'; $audit.decision = 'blocked'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'clients_write_failed'; action = $action }
+          return
+        }
+      }
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; client = $clientIdField; revoked = $true }
     }
     'list_inventory' {
       # Banking inventory (US-DS-13/14/15): owner-only by policy above; the
@@ -364,6 +496,79 @@ function Invoke-WorfRequest($Req) {
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; code = $gen.code; seconds_remaining = $gen.seconds_remaining }
+    }
+    'fill_totp' {
+      # In-place one-time code fill (US-DS-25). The no-see principle:
+      # the code is generated in-process and typed into the desktop
+      # target exactly like fill_on_desktop types a stored value. The
+      # response carries the outcome and the seconds left in the code's
+      # window - never the code. Gated on the same feature toggle as
+      # fill_on_desktop, and owner-only by policy.
+      if (-not (Test-WorfFeatureEnabled -Root $Root -Feature 'fill_on_desktop')) {
+        $audit.result = 'blocked'; $audit.reason = 'feature_disabled'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'feature_disabled'; action = $action; key = $key; class = $class }
+        return
+      }
+      if ($class -ne 'totp') {
+        $audit.result = 'blocked'; $audit.reason = 'not_a_totp_key'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'not_a_totp_key'; action = $action; key = $key; class = $class }
+        return
+      }
+      $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
+      if ($null -eq $vault) {
+        $audit.result = 'blocked'; $audit.reason = 'vault_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'vault_unavailable'; action = $action; key = $key; class = $class }
+        return
+      }
+      if (-not $vault.ContainsKey($key)) {
+        $vault = $null
+        $audit.result = 'blocked'; $audit.reason = 'vault_key_absent'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'vault_key_absent'; action = $action; key = $key; class = $class }
+        return
+      }
+      $seedRecord = [string]$vault[$key]
+      $vault = $null
+      $audit.retrieved = $true
+      $otp = ConvertFrom-WorfOtpAuth -Value $seedRecord
+      $seedRecord = $null
+      if ($null -eq $otp) {
+        $audit.result = 'blocked'; $audit.reason = 'totp_seed_unreadable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'totp_seed_unreadable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $gen = Get-WorfTotpCode -Secret $otp.Secret -Digits $otp.Digits -Period $otp.Period -Algorithm $otp.Algorithm
+      $otp = $null
+      if ($null -eq $gen) {
+        $audit.result = 'blocked'; $audit.reason = 'totp_seed_unreadable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'totp_seed_unreadable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $codeText = [string]$gen.code
+      try {
+        if ($target -eq 'dry-run') {
+          $audit.result = 'done'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; target = 'dry-run'; dryRun = $true; filled = $false; seconds_remaining = $gen.seconds_remaining }
+        } elseif ($target -eq 'focused-window') {
+          [System.Windows.Forms.SendKeys]::SendWait((ConvertTo-SendKeysText $codeText))
+          $audit.result = 'done'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; target = 'focused-window'; filled = $true; seconds_remaining = $gen.seconds_remaining }
+        } else {
+          $audit.result = 'needs-you'; $audit.reason = 'target_unavailable'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'needs-you'; reason = 'target_unavailable'; action = $action; key = $key; class = $class; target = $target; filled = $false; seconds_remaining = $gen.seconds_remaining }
+        }
+      } finally {
+        $codeText = $null
+        $gen = $null
+      }
     }
     'fill_on_desktop' {
       # Feature toggle (US-DS-21): a disabled fill feature is refused
