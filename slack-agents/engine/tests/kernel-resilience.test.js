@@ -53,10 +53,16 @@ describe('generateWithTools step resilience', () => {
   });
 
   test('empty turns are retried as steps, not burned as rounds', async () => {
+    // US-160 migration (2026-12-06): the mock now empties TWICE, not
+    // three times. US-FW-080 caps consecutive empties at
+    // MAX_EMPTY_STREAK (3): a third consecutive empty fails the step
+    // fast instead of retrying (pinned by step-payload-budget SPB-d).
+    // Below the cap the behavior this test pins is unchanged: empty
+    // turns retry as steps and the delegation still completes.
     let n = 0;
     mockChatTurn.mockImplementation(async () => {
       n++;
-      if (n <= 3) return { text: '', toolCalls: [] };
+      if (n <= 2) return { text: '', toolCalls: [] };
       return { text: 'Recovered after empties.', toolCalls: [] };
     });
     const result = await generateWithTools({
@@ -64,10 +70,16 @@ describe('generateWithTools step resilience', () => {
       maxTokens: 500, agentId: 'cmo', taskId: 999,
     });
     expect(result.response).toContain('Recovered after empties');
-    expect(n).toBe(4);
+    expect(n).toBe(3);
   });
 
   test('persistent failure still dies — but only after retrying past the old single-shot behavior', async () => {
+    // US-160 migration (2026-12-06): persistent empties now die at
+    // the empty-streak cap (MAX_EMPTY_STREAK calls, structured
+    // empty_response_streak failure) instead of retrying to the step
+    // deadline and surfacing the raw all-models-failed error. The
+    // pinned intent is unchanged: it still retries past the old
+    // single-shot behavior (>1 call) and it still dies.
     process.env.MACF_STEP_DEADLINE_MS = '60';
     mockChatTurn.mockImplementation(async () => {
       throw new Error("litellm: all models failed for 'smart': 6 empty response(s), no transport errors");
@@ -75,8 +87,9 @@ describe('generateWithTools step resilience', () => {
     await expect(generateWithTools({
       systemPrompt: 'You are a test agent.', context: 'Do the thing.',
       maxTokens: 500, agentId: 'cmo', taskId: 999,
-    })).rejects.toThrow(/all models failed/);
+    })).rejects.toThrow(/empty_response_streak/);
     expect(mockChatTurn.mock.calls.length).toBeGreaterThan(1);
+    expect(mockChatTurn.mock.calls.length).toBe(3);
   });
 });
 

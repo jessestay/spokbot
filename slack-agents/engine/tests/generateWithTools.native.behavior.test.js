@@ -77,7 +77,10 @@ describe('native tool calling is used when the route supports it', () => {
     const turn2Messages = seenArgs[1].messages;
     const toolMsg = turn2Messages.find(m => m.role === 'tool' && m.tool_call_id === 'tc1');
     expect(toolMsg).toBeDefined();
-    expect(JSON.parse(toolMsg.content).ok).toBe(true);
+    // US-150: tool results ride inside the untrusted-data block; the JSON
+    // payload is the block's body (header line, body, end marker).
+    expect(toolMsg.content).toContain('[BEGIN UNTRUSTED TOOL DATA');
+    expect(JSON.parse(toolMsg.content.split('\n')[1]).ok).toBe(true);
     expect(result.response).toMatch(/native channel/);
     fs.unlinkSync(path.join(SANDBOX, name));
   });
@@ -113,7 +116,8 @@ describe('(a) an out-of-schema native tool call cannot execute', () => {
     // Correction returned on the structured tool channel for the model to act on.
     const toolMsg = seenArgs[1].messages.find(m => m.role === 'tool' && m.tool_call_id === 'bad1');
     expect(toolMsg).toBeDefined();
-    const payload = JSON.parse(toolMsg.content);
+    // US-150: parse the JSON body inside the untrusted-data block.
+    const payload = JSON.parse(toolMsg.content.split('\n')[1]);
     expect(payload.errorClass).toBe('invalid_input');
     expect(payload.correction.missing).toEqual(['content']);
     // The corrected call executed.

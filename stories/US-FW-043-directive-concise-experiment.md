@@ -1,0 +1,39 @@
+# US-FW-043 — Output-verbosity experiment flag for directive turns
+
+**Story:** As the operator of a Spokbot instance, I want a
+staging-only experiment flag that tightens a directive turn's
+conciseness instruction and caps its generation tokens, so I
+can measure — on the real battery shape, against the Phase 3
+baseline — whether output discipline buys back directive
+latency now that generation, not prompt evaluation, is the
+measured bottleneck; defaults stay exactly as they are until
+the data says otherwise.
+
+**Difficulty:** 1 point.
+
+**Tests:** `slack-agents/engine/tests/directive-concise.test.js`
+(jest) — pins the flag contract for
+`slack-agents/utils/anthropic.js`:
+
+- flag off (`MACF_DIRECTIVE_CONCISE` unset): the assembled
+  native context carries no concise addendum (it differs from
+  the pre-Phase-4 context only by US-FW-042's always-on
+  file-search discipline sentence), and the token clamp is the
+  identity function;
+- flag on: the context gains the concise addendum (no prose on
+  tool-call turns; a short final reply), and
+  `clampDirectiveMaxTokens` caps the caller's maxTokens at
+  `MACF_DIRECTIVE_CONCISE_MAX_TOKENS` (default 500) — never
+  raising a smaller caller value.
+
+**Background:** Phase 4 of the soak fix plan (2026-11-21).
+Phase 3 slice 1 measured the shaped directive turn under the
+staging CPU cap: prompt eval 9.09 tok/s but decode only
+~2.24 tok/s, and battery A's first round generated 1,041
+tokens before/while calling tools. Payload discipline
+(US-FW-038) solved the input side; the output side is now the
+latency driver. This story builds only the experiment
+apparatus — flag, instruction, cap, tests — and the Phase 4
+run measures a battery-C-shaped turn with it on against the
+~21-minute Phase 3 baseline. No default changes without that
+data.
