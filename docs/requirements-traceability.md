@@ -80,10 +80,25 @@ row here were already covered before Dec 11, 2026 (Section B).
 ## Known gaps recorded, not hidden
 
 - The older framework stories (US-FW-001…105) predate the Dec 11, 2026
-  addition of an explicit Definition of Success to the story standard;
-  the build-gates record names that gap. Retrofitting them is separate,
-  already-recorded follow-up work — it was not part of the Dec 11, 2026
-  parity order and is not done here.
+  story standard and most carry no separate Definition of Success
+  section. That is not a gap: Jesse clarified on Dec 11, 2026
+  (23:55 MST) that "Definition of Success" MEANS the acceptance
+  criteria — a story satisfies the requirement by carrying explicit
+  acceptance criteria, and a separate section is never required.
+  Re-audit under the corrected definition (Dec 11, 2026): of 126
+  framework stories, 120 already carried proper acceptance criteria;
+  6 (US-FW-038, US-FW-039, US-FW-040, US-FW-041, US-FW-042, US-FW-043)
+  carried theirs only as prose inside their Tests paragraphs and were
+  converted to structured Given/When/Then acceptance criteria the
+  same night (formatting only, meaning unchanged); and ZERO stories
+  have no acceptance criteria at all. Jesse's standing decision
+  (Dec 11, 2026, 23:58 MST) is the pickup rule — "fix each story as
+  it gets picked up for work": any story ever found to lack proper
+  acceptance criteria gets them written when it is picked up, not in
+  a separate retrofit. The named list of zero-criteria stories
+  governed by that rule is currently EMPTY (re-audit, Dec 11, 2026);
+  a pickup that finds a story missing criteria adds it to its work
+  and notes it here.
 - Registry entries US-186…US-208 are staged verbatim in the goal-side
   staging doc (`spokbot-stories-parity-2026-12-11.md`) and verified
   against the engine registry lint from that staging file; they enter

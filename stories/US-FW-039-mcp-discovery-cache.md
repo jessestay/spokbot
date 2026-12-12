@@ -13,6 +13,26 @@ discovery exactly as today.
 
 **Difficulty:** 3 points.
 
+**Acceptance criteria:**
+
+1. Given a cache entry written by an earlier process, When a
+   second process (fresh module registry, same cache dir) builds
+   tool defs, Then it is served from cache without calling
+   `mcpClient.listTools` again.
+2. Given the grants file is rewritten, When discovery next runs,
+   Then the fingerprint mismatch invalidates the entry and
+   forces rediscovery.
+3. Given a corrupt cache file, When discovery runs, Then it
+   falls back to live discovery and the cache file is rewritten
+   validly.
+4. Given a failed discovery, When the failure is recorded, Then
+   it is cached briefly (the cross-process extension of the
+   in-process 60s backoff) and retried after its TTL.
+5. Given an expired success entry, When discovery runs, Then the
+   entry is rediscovered.
+6. Given `MACF_MCP_DISCOVERY_CACHE=off`, When discovery runs,
+   Then per-process discovery is restored (the kill switch).
+
 **Tests:** `slack-agents/engine/tests/mcp-discovery-cache.test.js`
 (jest) — pins the disk-cache contract for
 `slack-agents/utils/mcpTools.js` (`buildMcpToolDefs` /
