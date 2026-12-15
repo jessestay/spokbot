@@ -1,0 +1,6 @@
+node_modules/
+*.log
+.state/
+.playwright-browsers/
+*.env
+.n8n-api-key

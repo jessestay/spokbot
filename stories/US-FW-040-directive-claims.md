@@ -1,0 +1,60 @@
+# US-FW-040 — A directive is claimed once, durably, before it executes
+
+**Story:** As the operator of a Spokbot instance, I want every
+directive claimed exactly once — the claim written to the poll
+state *before* execution begins — so that the retry-queue drain
+and the channel scan can never execute the same directive twice
+in one cycle, a second driver can never pick up work already in
+flight, and a cycle killed mid-execution leaves a claim the next
+cycle can recover from instead of a silent duplicate or a lost
+directive.
+
+**Difficulty:** 3 points.
+
+**Tests:** `slack-agents/engine/tests/directive-claims.test.js`
+(jest) — pins the claim contract for
+`slack-agents/engine/directiveClaims.js` and its wiring in the
+shared drains (`engine/directiveFinalize.js`) and the poller
+(`engine/directivePoll.js`):
+
+- two claimers for the same `channel:ts`: exactly one wins; the
+  second is told the claim is held;
+- a completed mark is terminal: later claims are refused as
+  `completed`, so an interrupted state commit can never cause a
+  finished directive to run again;
+- a claim older than the claim TTL (default: the directive
+  execution envelope budget) is reclaimable — the killed-claimer
+  crash-recovery path;
+- the expiry sweep hands an expired, never-completed claim back
+  to the retry queue (via the injected requeue callback) with
+  its original text/agent/attempt counters, so a crashed
+  directive is delayed by at most one envelope budget, never
+  lost — even when its message sits below the channel watermark;
+- releasing a claim frees the key for an immediate re-claim (the
+  normal failure path: finalize's retry/dead-letter machinery
+  owns the directive's future, the claim does not);
+- the retry drain claims what it pushes: a directive claimed by
+  the drain is not pushed a second time, and a directive with a
+  live claim from another path is not pushed at all.
+
+**Background:** Phase 4 of the soak fix plan (2026-11-21).
+Phase 3 slice 1's battery A re-run executed the directive
+**twice** in one cycle: the retry drain pushed it from
+`_pendingRetry` and the channel scan pushed it again from the
+live channel, because the earlier cycle that had picked it up
+was killed before its state commit — nothing on disk said the
+directive was spoken for. The two executions were concurrent
+and idempotent by luck (same fileWrite), not by design.
+
+The claim record lives in the poll state (`state._claims`),
+keyed `channel:ts`, carrying claimer, claim timestamp, and
+enough of the directive (agent, msgTs, text, requeue/attempt
+counters) for the expiry sweep to rebuild a retry entry. The
+poller saves the state immediately after the drain+scan phase —
+claims are durable BEFORE the batch executes — and settles each
+claim when its item finalizes: completed on success, released
+whenever the retry/dead-letter machinery or a rescan owns the
+directive's future. The engine-side intake scan keeps its own
+intake-record claim system (Phase F stand-down already prevents
+the two drivers from working simultaneously); the shared drains
+are claim-guarded, so both drivers benefit.
