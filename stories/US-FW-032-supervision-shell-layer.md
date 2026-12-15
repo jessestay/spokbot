@@ -35,7 +35,7 @@ follow-up story, not claimed here.
 
 **Step 6/7 scoping note (2026-11-19) — parameterization follow-up
 assessed, NOT implemented here:** the hardcoded absolutes are all
-the old production layout (`/home/ubuntu/workspace/macf/…`, 17
+the old production layout (`<server-home>/workspace/macf/…`, 17
 sites across run.sh + 7 check scripts). It is not the
 instancePaths pattern mechanically — that is a JS module; this
 layer is bash/python with no shared config loader — and these
@@ -76,3 +76,10 @@ with the held-layer deployment decision — not before it.
 6. Given any script in the layer, When it is scanned, Then it
    contains no unanchored pkill and no bare nohup launch (the
    Oct 10, 2026 failure class cannot regress into this layer).
+
+## Tracking
+
+- GitHub: `stories/US-FW-032-supervision-shell-layer.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

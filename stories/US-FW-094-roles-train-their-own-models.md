@@ -13,6 +13,8 @@ instead of depending entirely on models someone else trained.
 **Difficulty:** 13 points.
 
 **Tests:** `slack-agents/engine/features/us-174-model-training.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-094.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-094.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/model-training.test.js` (jest) —
 written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands. The contract the tests pin:
@@ -197,3 +199,10 @@ acceptance criterion (AC1), not a convention.
     frontmatter, When the role's skills are loaded through the
     per-role skills loader, Then the `model-training` skill loads
     with zero errors, like any other role skill.
+
+## Tracking
+
+- GitHub: `stories/US-FW-094-roles-train-their-own-models.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

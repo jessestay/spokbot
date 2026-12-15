@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-145-postiz-queue-guardrail.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-065.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-065.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/postiz-queue-guardrail.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/postizQueueGuardrail.js`
@@ -84,3 +86,10 @@ proceeds on his explicit order.
 6. Given a queue-mode post whose value is a chain of several messages (a Threads chain), When its date is assigned, Then the whole chain consumes exactly one slot.
 7. Given a post created with an explicit date (schedule mode), When it is saved, Then the queue never reassigns its date.
 8. Given a channel's queue configuration changed in configuration (grid, gap, cap, stagger, timezone), When the next queue-mode post is created, Then the new configuration governs the assignment with no code change.
+
+## Tracking
+
+- GitHub: `stories/US-FW-065-postiz-queue-guardrail.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

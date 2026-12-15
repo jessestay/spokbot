@@ -9,6 +9,8 @@ silently.
 
 **Tests:** `engine/tests/vikunja-supervision.test.js` (jest). BDD: `engine/vikunja-supervision.feature` — referenced from this story's fixture-registry entry (US-FW-018), which is how the linkage lint links feature files.
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-018.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-018.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). One of the 3 orphaned
 feature files the plan ordered linked or retired; it is linked —
 the behavior it describes is real and load-bearing. Root cause
@@ -41,3 +43,10 @@ the feature and the suite; neither was rewritten.
 4. Given the watchdog executes the restart sequence, When it runs
    pkill, Then the pattern is anchored with ^ and the watchdog's
    own process is not matched.
+
+## Tracking
+
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.
+- GitHub: `stories/US-FW-018-vikunja-supervision.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.

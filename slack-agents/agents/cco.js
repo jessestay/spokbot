@@ -287,6 +287,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   // (Previously this posted directly, bypassing poller validation.)
   return {
     completed: true,
+    toolResults,
     response: `[from: CCO → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: AGENT.primaryChannel,

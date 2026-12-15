@@ -5,10 +5,12 @@ Feature: The Postiz build Spokbot ships connects LinkedIn personal profiles with
   standard self-serve LinkedIn app can grant, so that the
   connection completes with my own LinkedIn app instead of
   dying on an unauthorized_scope_error.
-  (Acceptance suite: the patch's own spec in the Postiz tree —
+  (Acceptance is by the patch's own spec in the Postiz tree —
   libraries/nestjs-libraries/src/integrations/social/linkedin.provider.spec.ts;
   live acceptance: the Gate 4 connect flow reaching LinkedIn's
-  authorization screen with no scope error)
+  authorization screen with no scope error. No acceptance suite
+  lives in this tree for this story — recorded in
+  stories/COVERAGE-MAP.md, Dec 15, 2026.)
 
   Scenario: The personal provider asks only for the self-serve scopes
     Given a LinkedIn app with only the self-serve products

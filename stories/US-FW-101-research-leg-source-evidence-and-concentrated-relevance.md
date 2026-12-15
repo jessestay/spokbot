@@ -14,7 +14,11 @@
 7. Given a completed text-only leg with a non-framing sentence carrying at least two distinct subject terms of its own task text, When the leg is judged, Then the concentrated-relevance rule does not reject it.
 8. Given a sub-result judged without any task text supplied at all, When either new rule is evaluated, Then it makes no judgement — the pre-existing usability rules apply exactly as before.
 
-**Tests:** `slack-agents/engine/features/us-181-research-leg-evidence.feature` (BDD) and `slack-agents/engine/tests/package-research-leg-evidence.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-101.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-101.test-harness.mjs`.
+
+`slack-agents/engine/features/us-181-research-leg-evidence.feature` (BDD) and `slack-agents/engine/tests/package-research-leg-evidence.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
 
 - Both rules live in `isUsableSubResult` inside the existing task-scoped family (they fire only when a package task text is supplied, the existing gate for that family) and only for legs with no judged artifact content (the US-FW-090 `judgedContent` precedence governs artifact legs exactly as before).
 - Research scope: the leg's agent is `cro`, its role is `research`, or its own task text directs research (the word "research" in the leg's own task text). No other leg is source-evidence judged.
@@ -28,3 +32,10 @@
 - `normalizeSubResult` reads only the `receipts` field, while live agents return `toolResults` (for example `agents/cro.js` returns `{ completed, toolResults, response, … }` and the relay wraps that as the sub-result's inner `result`). Normalized live receipts are therefore always empty, so the package receipts line and any receipt-based usability rule are blind to live tool work; `utils/orchestrationEvidence.js` (US-FW-096) already reads both shapes, the assembly never learned to.
 
 Scope guard: this story covers only the assembly layer's usability judgement in `utils/teamPackageAssembly.js` (the two new rules plus the normalization's dual-shape receipt reading). It does not change the US-FW-089 / US-FW-090 artifact rules, the narration or plan-bookend rules, the gap format, any agent's generation behavior, or the reply-grounding sourcing rule, and it does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-101-research-leg-source-evidence-and-concentrated-relevance.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

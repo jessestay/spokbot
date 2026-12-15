@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-148-blog-expert-role.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-068.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-068.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/blog-expert-role.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/blogExpertRole.js`
@@ -61,7 +63,7 @@ customer in any type of public content, whatsoever!" The
 immediate occasion was the Nov 30 blog post, whose first
 draft named a real customer with her signup timestamp; the
 Muse-side blog-expert skill
-(`~/workspace/custom-skills/blog-expert/SKILL.md`) now
+(the operator's `blog-expert` skill, `custom-skills/blog-expert/SKILL.md` in the operator workspace) now
 gates every post, and this story files the same pass as a
 Spokbot role so the crew runs it the same way. The pass
 layers under Jesse's standing blog rules — Gary Halbert
@@ -82,3 +84,10 @@ is part of this filing.
 6. Given a finished blog review, When its recorded pass is checked, Then it is complete only when it carries at least three title options with a chosen title, a hook check, retention notes, and a guardrail check recorded clean; a pass missing any element is reported incomplete, naming what is missing.
 7. Given a blog draft containing a customer or potential-customer name or identifying detail, When the guardrail scan runs, Then every such mention is returned, and no pass over that draft can be recorded clean until the mentions are anonymized.
 8. Given a fresh crew with no operator model configuration, When the Blog Expert's effective model is resolved, Then it is the specialist's shipped best-fit default assignment, not the crew default; an operator override replaces the shipped default, and removing the override restores it.
+
+## Tracking
+
+- GitHub: `stories/US-FW-068-blog-expert-role.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

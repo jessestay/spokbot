@@ -12,6 +12,8 @@ mid-flight.
 **Difficulty:** 3 points.
 
 **Tests:** `slack-agents/engine/features/us-125-bridge-harness-agnostic.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-045.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-045.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/bridge-client.test.js`
 (jest, shared with US-FW-044) — written tests-first; RED
 until `slack-agents/utils/bridgeClient.js` lands. The
@@ -61,3 +63,10 @@ change, not a project.
    completes, Then no Bridge data was migrated, exported, or
    re-entered — the new harness picks up the same board,
    queue, and history as they stand.
+
+## Tracking
+
+- GitHub: `stories/US-FW-045-bridge-harness-agnostic-api.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

@@ -81,8 +81,16 @@ async function relay(responseText, fromAgentId, visitedAgents = new Set(), chann
     console.log(`[delegation] Chain [${[...newVisited].join(' → ')}] → ${toAgentId}`);
 
     try {
-      const result = await _agentModules[toAgentId]
-        .handleDelegation(fullMsg, new Set(newVisited), channelId);
+      // US-FW-102 / US-182: the sub-leg's evidence classification is
+      // computed from the leg's own task text (quoted segments — the
+      // embedded original request — removed), never inherited from
+      // the parent directive's wording.
+      const { classifyLegEvidenceRequired } = require('./decompositionLegContract');
+      const { runWithLegEvidenceRequired } = require('../engine/runContext');
+      const result = await runWithLegEvidenceRequired(
+        classifyLegEvidenceRequired(msgBody),
+        () => _agentModules[toAgentId].handleDelegation(fullMsg, new Set(newVisited), channelId)
+      );
       // Capture the sub-agent's result so the poller (sole poster) can validate and post it.
       // Sub-agents must NOT post directly — the poller is the only poster.
       subResults.push({ agentId: toAgentId, result });

@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-153-tool-instruction-grounding.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-073.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-073.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/reply-grounding-tool-instruction.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 grounding pass and the finalize wiring land. The contract the tests pin:
@@ -56,3 +58,10 @@ delegation-attribution passes.
 5. Given a receipt with status error whose evidence contains the instruction, When the reply performs that instruction, Then no tool_instruction violation is reported from that failed receipt.
 6. Given no receipts at all, When a reply tells the user to confirm receipt by replying with a model profile name, Then no tool_instruction violation is reported.
 7. Given the finalize path runs on a completed delegation, When it grounds the reply, Then it passes the run's directive text to the grounding check so the tool_instruction family is judged on every finalized reply, and a violation follows the existing correction path (one grounded regeneration, then the factual fallback).
+
+## Tracking
+
+- GitHub: `stories/US-FW-073-tool-instruction-grounding.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -15,7 +15,11 @@
 8. Given a drafting leg with no judged artifact content whose prose carries the directive's subject terms concentrated in at least one non-framing sentence (at least two distinct subject terms of the task text in one sentence), When its usability is judged, Then it stays usable on this rule — on-subject drafting prose is not punished for having no artifact.
 9. Given a leg with no artifact claim and no drafting scope, When its usability is judged, Then this story's rules make no judgement — receipt-free non-drafting prose legs and legs without any task text are governed by the existing rules alone.
 
-**Tests:** `slack-agents/engine/features/us-183-artifact-claim-and-drafting-relevance.feature` (BDD) and `slack-agents/engine/tests/package-artifact-claim-drafting.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-103.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-103.test-harness.mjs`.
+
+`slack-agents/engine/features/us-183-artifact-claim-and-drafting-relevance.feature` (BDD) and `slack-agents/engine/tests/package-artifact-claim-drafting.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
 
 - `extractArtifactClaims(text)` — the file paths a leg's text claims were written (patterns: "file written to …", "written to disk at path …", "saved to …", "created the file …"), returned as written, in order, de-duplicated.
 - Artifact-claim backing, inside `isUsableSubResult` / `assembleTeamPackage`: a claim is backed only by a successful (`ok === true` or status `ok`) fileWrite receipt whose recorded path (argsSummary path/filePath, receipt path, or artifact path) equals the claimed path. When the caller supplies `artifactExists(path)`, a backed claim additionally requires it to return true for the claimed path; without a checker, no existence judgement is made.
@@ -27,3 +31,10 @@
 - **A different product, unjudged.** The included draft invents "Customer Service AI", a customer-feedback platform, with no mention of Spokbot. The existing relevance rules missed it by construction: `isOffSubjectDraft` judges only judged artifact content (write-time or read-back content derived from fileWrite receipts — this leg had none), and `isOffSubjectTextLeg` requires the leg's OWN task text, which the live relay shape does not record on the sub-result, so it returns no judgement. US-FW-101 gave research legs a scope-specific assembly rule (source evidence); drafting legs — the leg whose prose IS the deliverable — have no equivalent.
 
 Scope guard: this story covers only assembly-time usability in `utils/teamPackageAssembly.js` — artifact-claim verification and the drafting-prose relevance fallback. It does not change the leg contract (US-FW-102), the research-leg rules (US-FW-101), reply grounding, or the generation gate, and it does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-103-artifact-claim-verification-and-drafting-relevance.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

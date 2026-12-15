@@ -11,6 +11,8 @@ whose state can drift from the first.
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-124-bridge-board.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-044.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-044.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/bridge-client.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); the jest
 suite is RED until `slack-agents/utils/bridgeClient.js` lands.
@@ -69,3 +71,10 @@ staging check.
 5. Given the hosted app is unreachable, When a client call is
    made, Then the failure is reported as a Bridge failure —
    the client never falls back to a local copy of the board.
+
+## Tracking
+
+- GitHub: `stories/US-FW-044-bridge-component.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

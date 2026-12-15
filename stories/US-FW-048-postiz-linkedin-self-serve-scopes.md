@@ -12,8 +12,10 @@ scopes my app can never be granted.
 **Difficulty:** 2 points.
 
 **Tests:** TDD lives with the patch, tests-first, in the
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-048.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-048.test-harness.mjs`.
 Postiz tree: `libraries/nestjs-libraries/src/integrations/social/linkedin.provider.spec.ts`
-(jest, in ~/workspace/postiz-linkedin-patch/postiz-app while
+(jest, in a sibling `postiz-linkedin-patch/postiz-app` checkout while
 the patch is in flight; upstream PR to gitroomhq/postiz-app).
 It pins: the personal provider's scope set is exactly the
 self-serve three; no organization or deprecated scope is
@@ -72,3 +74,10 @@ its own story if it does.
    change referencing the earlier closed-unmerged attempt
    (PR #1215), so self-hosted operators beyond Spokbot get
    the same fix.
+
+## Tracking
+
+- GitHub: `stories/US-FW-048-postiz-linkedin-self-serve-scopes.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

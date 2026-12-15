@@ -11,7 +11,11 @@
 4. Given a step that has reached the exported streak cap of consecutive empty responses, When the empty-streak decision runs, Then it returns "fail_step" instead of another rotation, and a structured step failure can be built from it that is marked not retryable, so the parent run can compose an honest or partial reply in the same attempt.
 5. Given a non-empty response after empties, When the empty-streak decision runs, Then the streak is treated as reset and the decision is "rotate" (no failure is manufactured from stale empties).
 
-**Tests:** `slack-agents/engine/features/us-160-step-payload-budget.feature`
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-080.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-080.test-harness.mjs`.
+
+`slack-agents/engine/features/us-160-step-payload-budget.feature`
 (BDD) and `slack-agents/engine/tests/step-payload-budget.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 planned module `slack-agents/utils/stepPayloadBudget.js` lands.
@@ -58,3 +62,10 @@ for the parent to answer honestly. The local legs answer
 small prompts fine (a controlled "PONG" probe returned in
 ~9s during re-run 4), so this is a payload-size and
 empty-handling defect, not a gateway outage.
+
+## Tracking
+
+- GitHub: `stories/US-FW-080-step-payload-budget-and-empty-streak.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

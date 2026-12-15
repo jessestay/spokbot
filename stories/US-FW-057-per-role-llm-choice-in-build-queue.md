@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-137-per-role-llm-choice-in-build-queue.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-057.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-057.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/per-role-llm-queue.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/queueModelDispatch.js`
@@ -65,3 +67,10 @@ part of this filing.
 5. Given the global default model itself is unavailable, When a directive is dispatched, Then dispatch fails visibly with an error naming the default model, and no substitute model is silently chosen.
 6. Given any dispatched directive, When its run receipt is reviewed, Then the receipt names the role, the model actually used, and the source of the choice (`role`, `default`, or `fallback`).
 7. Given two roles where only one has a per-role override, When directives for both are dispatched, Then only the overridden role's dispatch uses the override model; the other role's dispatch is unaffected.
+
+## Tracking
+
+- GitHub: `stories/US-FW-057-per-role-llm-choice-in-build-queue.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

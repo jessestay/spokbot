@@ -3,8 +3,8 @@ Feature: Vikunja ships as a default bundled tool in the Spokbot install (US-129)
   tool in the default install, configured per install against
   the Vikunja API, so that every install gets a real work
   queue the crew plans and updates against.
-  (Acceptance suite: engine/tests/vikunja-tool.test.js;
-  live acceptance: the Gate 4 round-trip against a real
+  (Acceptance suite: engine/tests/vikunja-tool.test.js)
+  (Live acceptance: the Gate 4 round-trip against a real
   Vikunja instance in the launch driver's TOOL-INTEGRATION
   TEST ROSTER, plus the pre-launch sync gate against Jesse's
   live Vikunja — a mock-only pass does not count)

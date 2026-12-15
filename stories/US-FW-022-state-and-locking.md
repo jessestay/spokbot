@@ -9,7 +9,9 @@ at once and no specialist ever sees another agent's private state.
 
 **Difficulty:** 3 points.
 
-**Tests:** `tests/state.test.js`, `tests/lock.test.js`, and `tests/workEngineLock.test.js` (jest, slack-agents root suites).
+**Tests:** `slack-agents/tests/state.test.js`, `slack-agents/tests/lock.test.js`, and `slack-agents/tests/workEngineLock.test.js` (jest, slack-agents root suites).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-022.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-022.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). The state layer: the
 Vikunja-backed lock task (create-and-acquire, stale takeover with a
@@ -34,3 +36,10 @@ assertions; no suite was rewritten.
 3. Given two agents' memory namespaces, When one agent reads and
    writes, Then the other's memory is never exposed, each writes
    to its own file, and push caps the array at its maximum length.
+
+## Tracking
+
+- GitHub: `stories/US-FW-022-state-and-locking.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

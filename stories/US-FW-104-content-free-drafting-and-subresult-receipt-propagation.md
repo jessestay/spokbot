@@ -15,7 +15,11 @@
 8. Given a leg whose engine-recorded tool results are all failed, or a leg that assembled as a gap, When the team package is assembled, Then none of that leg's tools appear in the receipts line.
 9. Given a caller ledger naming one successful tool and an included leg's engine-recorded tool results naming another, When the team package is assembled, Then the receipts line names both, ledger first, with no tool named twice.
 
-**Tests:** `slack-agents/engine/features/us-184-content-free-drafting-receipt-propagation.feature` (BDD) and `slack-agents/engine/tests/package-content-free-receipt-propagation.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-104.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-104.test-harness.mjs`.
+
+`slack-agents/engine/features/us-184-content-free-drafting-receipt-propagation.feature` (BDD) and `slack-agents/engine/tests/package-content-free-receipt-propagation.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
 
 - Content-free judgement, inside `isUsableSubResult` / `assembleTeamPackage`: judged artifact content (write-time content in preference to read-back, per US-FW-090) that is normalized-equal to, or normalized-contained in, EITHER the leg's own task text OR the assembly task text is an echo of the order, not a deliverable. The existing exact-equality echo rule against the leg task alone (US-FW-089) is a special case of this rule, not a replacement for it.
 - Receipt propagation, inside `assembleTeamPackage`: the receipts line is built from the caller-supplied run ledger PLUS the engine-recorded tool results of the INCLUDED legs only, in that order, de-duplicated, counting only affirmative successes. Provenance is the distinction: `toolResults` entries are execution records the engine produced while running the leg; a sub-result's `receipts` field is text the leg carries about itself and stays uncredited, exactly as US-FW-089 / US-169 pinned. Normalization must therefore preserve which receipts came from `toolResults` so assembly can tell them apart.
@@ -26,3 +30,10 @@
 - **Sub-result receipts still do not reach the package.** The package read "Receipts: none recorded for the included sub-results" even though the poller log shows fileWrite → ok for all three legs. `assembleTeamPackage` builds the receipts line ONLY from the caller-supplied run ledger (the US-FW-089 rule, written when leg-carried receipts were the only sub-result shape), and the finalize caller supplies the parent's ledger, not the legs'. Since US-FW-101, live legs return engine-recorded `toolResults` that normalization already maps into receipts — but provenance is discarded, so assembly cannot credit the engine's own records without also crediting leg self-reports.
 
 Scope guard: this story covers only assembly-time usability and the package receipts line in `utils/teamPackageAssembly.js` (plus the finalize call-site wiring if the receipts line needs the included legs' records threaded through `resolveFinalReply`, which already receives the sub-results). It does not change the leg contract (US-FW-102), the artifact-claim rule (US-FW-103), reply grounding, or the generation gate, and it does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-104-content-free-drafting-and-subresult-receipt-propagation.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

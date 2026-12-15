@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-156-create-task-intent.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-076.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-076.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/create-task-intent.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands. The contract the tests pin:
@@ -66,3 +68,10 @@ before it posts.
 6. Given a create task and a reply that reports the work decomposed or delegated, milestones, or a draft produced, When `checkCreateTaskReply` runs, Then it returns no violation.
 7. Given a locate task and a reply reporting the file was not found, When `checkCreateTaskReply` runs, Then it returns no violation — an honest not-found answer is correct for a locate task.
 8. Given the R-CEO-2 shape end to end (create-from-idea prompt, agent searches for an existing file of that name, reply asks for the filename), When the reply check runs, Then the misread is flagged so the reply cannot post as a completion.
+
+## Tracking
+
+- GitHub: `stories/US-FW-076-create-task-not-a-locate-task.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

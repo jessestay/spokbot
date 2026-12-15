@@ -13,6 +13,8 @@ across processes, machines, and stored state.
 **Difficulty:** 13 points.
 
 **Tests:** `slack-agents/engine/features/us-175-rename-migration.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-095.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-095.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/rename-migration.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 migration lands. The contract the tests pin:
@@ -120,8 +122,8 @@ occurrences remain, all in these classes):**
    dual-grant during transition, verify one live tool call per
    server under its new name.
 5. **File and directory paths — the `macf` tree.** In-repo
-   references: `~/workspace/macf` (28), `/home/ubuntu/workspace/macf`
-   (13), `/home/macf` (8), `/workspace/macf` (4), plus
+   references: the operator-workspace `macf` tree (28), `<server-home>/workspace/macf`
+   (13), `/home/<service-account>` (8), `/workspace/macf` (4), plus
    `engine-home`, `team-skills/`, `supervision/`, and
    `engine-watchdog.sh` beneath them. Depends on: the live
    server layout, `grants.json`'s absolute server paths, the
@@ -217,3 +219,10 @@ inventory guard allowlists these by file and pattern.
    with the Class B allowlist emptied, Then the only remaining
    `MACF`/`macf` occurrences in the tree are the recorded
    historical exceptions.
+
+## Tracking
+
+- GitHub: `stories/US-FW-095-macf-identifier-rename-migration.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

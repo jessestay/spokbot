@@ -11,7 +11,11 @@
 4. Given a checkpoint with no messages or a missing history, When resume is assessed, Then the assessment is "ready" and the prepared history is empty (a clean start is never blocked by the guard).
 5. Given any prepared resume history, When it is inspected, Then the caller's original checkpoint messages are not mutated (the guard works on a copy).
 
-**Tests:** `slack-agents/engine/features/us-165-checkpoint-resume-shape.feature` (BDD) and `slack-agents/engine/tests/checkpoint-resume-shape.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned module `slack-agents/utils/checkpointResumeGuard.js` lands. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-085.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-085.test-harness.mjs`.
+
+`slack-agents/engine/features/us-165-checkpoint-resume-shape.feature` (BDD) and `slack-agents/engine/tests/checkpoint-resume-shape.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned module `slack-agents/utils/checkpointResumeGuard.js` lands. The contract the tests pin:
 
 - `assessCheckpointResume(checkpoint)` — returns 'complete' for a terminal-status checkpoint, 'needs-continuation' for a non-terminal checkpoint whose history ends with an assistant message, and 'ready' otherwise (including empty/missing history).
 - `prepareResumeMessages(checkpoint)` — returns a copy of the history; for 'needs-continuation' it appends `{ role: 'user', content: CONTINUATION_TEXT }` (the exported continuation text, a plain instruction to continue the work from the recorded state); for 'complete' it returns null (no model call may be prepared); the input checkpoint is never mutated.
@@ -25,3 +29,10 @@
 - Code: `checkpointStore.buildResumeState` copies messages without regard to status or trailing role, and `generateWithTools` (utils/anthropic.js) resumes any valid checkpoint — including the cmo/cco checkpoints re-run 9 left in terminal 'done' status with assistant-ending histories — and hands the history straight to chatTurn. A history ending in a finished assistant turn renders a chat prompt whose next token is the end token with near-certainty on the local models: the conversation already looks complete.
 
 Scope guard: this story covers the resume-shape guard only (terminal checkpoints are not re-driven; non-terminal assistant-ending histories gain a continuation turn before the model sees them). It does not change chatTurn's leg rotation, the US-163 gate, or US-160 compaction/fail-fast, and it does not re-post R-CEO-2 — re-run 10 follows only after this fix lands and verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-085-checkpoint-resume-shape.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

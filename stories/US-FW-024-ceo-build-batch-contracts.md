@@ -12,6 +12,8 @@ the memory of the batches that introduced them.
 
 **Tests:** `engine/tests/ceo-build3-batch.test.js`, `engine/tests/ceo-build4-artifacts.test.js`, `engine/tests/ceo-build5-sweep.test.js`, and `engine/tests/ceo-empty-body-gate.test.js` (jest).
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-024.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-024.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). The suite names are
 historical — they record the build batches (3, 4, 5) that produced
 the features — but every assertion pins current engine behavior:
@@ -46,3 +48,10 @@ derived from the suites' assertions; no suite was rewritten.
    empty-body gate evaluates it, Then it is rejected as
    empty_response and nothing is posted or mirrored; given a real
    body, Then it finalizes and posts.
+
+## Tracking
+
+- GitHub: `stories/US-FW-024-ceo-build-batch-contracts.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

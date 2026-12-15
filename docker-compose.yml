@@ -79,6 +79,18 @@ services:
     # profile. Start with: docker compose --profile local-models up -d
     image: ollama/ollama:latest
     profiles: ["local-models"]
+    environment:
+      # Context length (Phase 1 slice 1, Nov 21, 2026): Ollama's
+      # default is 4096, but a directive payload (agent system prompt
+      # + full native tool schema + directive) is ~4,500 tokens before
+      # any tool result returns — at the default the model never
+      # received the full prompt and tool calls were impossible
+      # (Nov 19-20 soak diagnosis, sec.2). 16384 fits the payload plus
+      # multi-round tool results with headroom. Memory cost: the KV
+      # cache grows linearly with context — budget roughly 0.5-2 GB
+      # extra RAM per loaded model at 16k for 3-8B Q4-class models.
+      # Pinned by tests/localContextConfig.test.mjs.
+      - OLLAMA_CONTEXT_LENGTH=16384
     volumes:
       - ollama-data:/root/.ollama
     ports:

@@ -240,6 +240,7 @@ ${toolResult ? 'Include the tool result in your response with specific findings.
   // The poller will post this ONLY if evidence validation passes.
   return {
     completed: true,
+    toolResults,
     response: formattedResponse,  // Poller posts this if validated
     threadTs: threadTs,           // Poller uses this for thread reply
     channel: AGENT.primaryChannel,

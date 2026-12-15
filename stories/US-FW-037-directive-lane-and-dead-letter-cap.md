@@ -12,6 +12,8 @@ zero completions, nobody notified).
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/tests/directive-lane.test.js`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-037.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-037.test-harness.mjs`.
 (jest) — pins the lane contract for
 `slack-agents/engine/directiveLane.js`: at most cap executions at
 once across classes, waiting directives admitted before waiting
@@ -107,3 +109,10 @@ utils/litellm.js. Deployed to the staging (soak) tree and proven
 by a live three-directive battery in #staging-management — see
 the slice report,
 your_files/spokbot-phase1-slice2-report-2026-11-21.md.
+
+## Tracking
+
+- GitHub: `stories/US-FW-037-directive-lane-and-dead-letter-cap.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -14,7 +14,11 @@
 7. Given a completed leg with no artifact content at all (for example a research or messaging leg that wrote no file), When the leg is judged with its task text supplied, Then the draft-relevance rule makes no judgement — it applies only to legs carrying an artifact.
 8. Given a sub-result judged without any task text supplied, When the write-time echo and draft-relevance rules are evaluated, Then they make no judgement — the pre-existing usability rules apply exactly as before.
 
-**Tests:** `slack-agents/engine/features/us-170-write-time-artifact-draft-relevance.feature` (BDD) and `slack-agents/engine/tests/package-write-time-relevance.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands in `utils/teamPackageAssembly.js` and the finalize wiring. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-090.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-090.test-harness.mjs`.
+
+`slack-agents/engine/features/us-170-write-time-artifact-draft-relevance.feature` (BDD) and `slack-agents/engine/tests/package-write-time-relevance.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands in `utils/teamPackageAssembly.js` and the finalize wiring. The contract the tests pin:
 
 - `normalizeSubResult(subResult)` derives the leg's own written content from its successful fileWrite receipts, in receipt order: the written content of a receipt is the first string found among the receipt's `argsSummary.content`, the receipt's `content`, or an artifact's `excerpt` / `content` on that receipt. The LAST such write is the leg's delivered write, exposed as the normalized `writtenContent` (null when no receipt carries content). A fileWrite receipt whose `argsSummary.content` is the ledger's redacted `{ bytes }` summary carries no content and is skipped.
 - The US-FW-089 echo rule judges `writtenContent` in preference to the supplied `artifactContent` whenever `writtenContent` exists; the assembly-time read-back is only the fallback for legs whose receipts carry no content (criterion 4). The finalize wiring's job follows from this: supply each leg's own write-time content (the ledger's fileWrite artifact for a write now carries a bounded excerpt, on the US-153 fileRead precedent) instead of relying solely on re-reading the shared path at assembly time.
@@ -26,3 +30,10 @@
 - The CCO leg's surviving artifact (reports/status.txt, 376 bytes, read back in the scoring run) is a first-person couch/blog narrative with nothing about Spokbot, a launch, a one-pager, or any audience pain point. It is not an echo and not placeholder research, so every US-169 rule correctly passes it — it is a relevance failure in a DRAFT leg, the same class as re-run 13's CRO relevance defect but outside US-169's research-only placeholder rule.
 
 Scope guard: this story covers the assembly layer's two judgements (write-time echo capture and draft-leg relevance in `utils/teamPackageAssembly.js`), the receipts-ledger fileWrite excerpt and the finalize wiring that supplies per-leg write-time content. It does not change the US-161/162/164/166/169 usability rules beyond the two judgements above, the gap format, the retry caps, or any agent's generation behavior, and it does not re-post R-CEO-2: re-run 15 follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-090-write-time-artifact-and-draft-relevance.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

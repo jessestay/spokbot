@@ -9,7 +9,9 @@ decides who acts.
 
 **Difficulty:** 3 points.
 
-**Tests:** `tests/delegation.test.js` and `tests/delegation-relay.test.js` (jest, slack-agents root suites).
+**Tests:** `slack-agents/tests/delegation.test.js` and `slack-agents/tests/delegation-relay.test.js` (jest, slack-agents root suites).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-008.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-008.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). The delegation pattern is
 the kernel's routing contract: `delegation.js` pattern-matches the
@@ -30,3 +32,12 @@ no suite was rewritten. Both suites live at the slack-agents root
    directive.
 3. Given a message with no delegation pattern, When routing runs,
    Then nothing is dispatched — silence, not a guess.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/directive-delegation-grounding.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-008-delegation-relay.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

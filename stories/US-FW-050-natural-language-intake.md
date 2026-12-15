@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-130-natural-language-intake.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-050.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-050.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/natural-language-intake.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/naturalLanguageIntake.js`
@@ -56,3 +58,10 @@ in its internal header syntax.
 4. Given a message authored by the crew bot itself, or an empty message, When the scanner runs, Then natural intake ignores it — the crew never acknowledges or routes its own output.
 5. Given a crew channel with no configured default agent, When a natural message arrives there, Then it routes to execPM for triage instead of being dropped.
 6. Given a natural message for which no agent can be resolved at all, When the scanner runs, Then a durable dead-letter trace with reason `natural_unroutable` is recorded for human review and the message is never silently skipped.
+
+## Tracking
+
+- GitHub: `stories/US-FW-050-natural-language-intake.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

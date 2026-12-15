@@ -72,3 +72,12 @@ your_files/spokbot-phase1-slice1-report-2026-11-21.md. The
 staging gateway config on the server is a deployment artifact,
 not a framework file: it gains the same num_ctx at deploy time,
 which is a later slice's step, as is the persona-campaign gate.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/litellm-local-timeout-budget.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-036-directive-path-context-and-budgets.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

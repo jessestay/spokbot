@@ -140,6 +140,83 @@ for (const s of STEP_C_STORIES) {
 // Step-D transformation (4): close US-FW-031's recorded TDD gap.
 stories.find(s => s.id === 'US-FW-031').tdd_tests = ['engine/tests/pm-breakdown.test.js'];
 
+// ── Transformation 5 (Dec 15, 2026 — story-completeness rollout, ──────
+// Captain's Log card 2285): adopt the post-step-C backlog into the
+// fixture registry. Since step D, 94 framework stories (US-FW-044..
+// US-FW-137) gained BDD features and TDD suites in this tree under
+// registry ids US-124..US-217 (registry id = framework number + 80;
+// US-FW-077/US-FW-078 do not exist, so US-157/US-158 do not either),
+// but no fixture-registry entries were ever created for them, so the
+// linkage lint (US-FW-007) reported 92 unlinked features and the
+// AC5 real-tree test failed. Each entry below is generated from its
+// framework story document (stories/US-FW-NNN-*.md): the statement,
+// difficulty, and Given/When/Then criteria are taken verbatim
+// (flattened to single lines), and the BDD/TDD references are the
+// engine feature/suite paths the story itself cites (only files
+// that exist in this tree are referenced — a story whose cited
+// suite does not exist yet keeps an empty list rather than a
+// dangling reference). The production registry receives these
+// stories at the same first post-cutover edit as transformations
+// 1–4; until then only this fixture carries them.
+const storiesDir = path.join(import.meta.dirname, '..', '..', 'stories');
+const saRoot = path.join(import.meta.dirname, '..', '..', 'slack-agents');
+function flatten(s) {
+  return s.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+}
+function parseStoryDoc(file) {
+  const text = fs.readFileSync(path.join(storiesDir, file), 'utf8');
+  const stmtM = text.match(/\*\*Story:\*\*\s*([\s\S]*?)\n\s*\n/);
+  const title = flatten(stmtM[1]);
+  const ptsM = text.match(/Difficulty:\*\*\s*(\d+)/);
+  const story_points = ptsM ? Number(ptsM[1]) : null;
+  const critStart = text.search(/Acceptance [Cc]riteria/);
+  let critText = text.slice(critStart);
+  const stops = [critText.search(/\n#{1,2}\s/), critText.search(/\n\*\*(Tests|Background|Findings)/)]
+    .filter(i => i > 0);
+  if (stops.length) critText = critText.slice(0, Math.min(...stops));
+  const criteria = [];
+  let cur = null;
+  for (const line of critText.split('\n')) {
+    const m = line.match(/^\s*(?:\d+[.)]|[-*])\s+(\S[\s\S]*)$/);
+    if (m) { if (cur) criteria.push(flatten(cur)); cur = m[1]; }
+    else if (cur !== null) cur += ' ' + line.trim();
+  }
+  if (cur) criteria.push(flatten(cur));
+  const refs = [...text.matchAll(/engine\/(features\/[\w.-]+\.feature|tests\/[\w.-]+\.test\.js)/g)]
+    .map(x => 'engine/' + x[1]);
+  const bdd = [...new Set(refs.filter(r => r.endsWith('.feature')))]
+    .filter(r => fs.existsSync(path.join(saRoot, r)));
+  const tdd = [...new Set(refs.filter(r => r.endsWith('.test.js')))]
+    .filter(r => fs.existsSync(path.join(saRoot, r)));
+  return { title, story_points, acceptance_criteria: criteria, bdd_tests: bdd, tdd_tests: tdd };
+}
+const featureFiles = fs.readdirSync(path.join(saRoot, 'engine', 'features'));
+for (let n = 44; n <= 137; n++) {
+  if (n === 77 || n === 78) continue; // no US-FW-077/078 — no US-157/158
+  const fwId = 'US-FW-' + String(n).padStart(3, '0');
+  const regId = 'US-' + (n + 80);
+  if (byId[regId]) throw new Error(`${regId} already exists in the baseline registry`);
+  const file = fs.readdirSync(storiesDir).find(f => f.startsWith(fwId + '-'));
+  if (!file) throw new Error(`${fwId}: story document not found`);
+  const parsed = parseStoryDoc(file);
+  if (!parsed.bdd_tests.length) {
+    const feat = featureFiles.find(f => f.startsWith('us-' + (n + 80) + '-'));
+    if (feat) parsed.bdd_tests = ['engine/features/' + feat];
+  }
+  stories.push({
+    id: regId,
+    title: parsed.title,
+    story_points: parsed.story_points,
+    acceptance_criteria: parsed.acceptance_criteria,
+    bdd_tests: parsed.bdd_tests,
+    tdd_tests: parsed.tdd_tests,
+    status: 'in-progress',
+    sprint_id: null,
+    created_at: '2026-12-15T00:00:00.000Z',
+    definition_of_done: DOD,
+  });
+}
+
 const out = Array.isArray(data) ? stories : { ...data, stories };
 fs.writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n');
 console.log(`wrote ${outPath}: ${stories.length} stories`);

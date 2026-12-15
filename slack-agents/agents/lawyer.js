@@ -162,6 +162,7 @@ Flag HIGH RISK items with "🔴". Note this is guidance, not representation.
   // Do NOT post directly. Return the response for the poller to validate and post.
   return {
     completed: true,
+    toolResults,
     response: `[from: Lawyer → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: AGENT.primaryChannel,

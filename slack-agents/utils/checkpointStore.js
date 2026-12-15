@@ -190,6 +190,12 @@ function createCheckpointStore(adapter) {
     };
     if (payload.response !== undefined) record.response = payload.response;
     else if (existing && existing.response !== undefined) record.response = existing.response;
+    // US-176 / US-FW-096: the parent's recorded orchestration
+    // evidence count rides the checkpoint the same way response
+    // does, so the terminal assessment judges the same evidence
+    // the generation gate saw.
+    if (payload.orchestrationEvidenceCount !== undefined) record.orchestrationEvidenceCount = payload.orchestrationEvidenceCount;
+    else if (existing && existing.orchestrationEvidenceCount !== undefined) record.orchestrationEvidenceCount = existing.orchestrationEvidenceCount;
     await adapter.set(ckKey(runId), JSON.stringify(record));
     return deepCopy(record);
   }

@@ -1,0 +1,35 @@
+# US-FW-136 — A leg whose returned text is tool-schema narration and framing about producing its deliverable, with no judged artifact behind it, assembles as a gap
+
+**Story:** As a Spokbot user who asked the Exec PM for a team deliverable, I want a leg whose returned text is dominated by tool-schema narration and present-tense framing about producing its deliverable — while carrying no judged artifact content at all — judged not usable and assembled as a gap, so that narration about almost doing the work can never stand in for the work in the team package.
+
+**Difficulty:** 5 points.
+
+**Acceptance criteria:**
+1. Given a completed messaging leg whose returned text is the re-run 30 CMO shape verbatim (opens "I have loaded the schema for the fileWrite tool. To proceed, I will write a message regarding the one-pager and save it to a file named \"one-pager-messaging.txt\"." — then sections describing what the one-pager is aimed at, what its single point must be, and how it should be framed — and closes "Now, I will use the fileWrite tool to write this message to the file."), and the leg carries NO receipts and NO judged artifact content (the leg executed no fileWrite at all), When its usability is judged by `isUsableSubResult` with the task text supplied, Then it is not usable.
+2. Given the same re-run 30 leg, When the team package is assembled, Then the leg is not included, it appears as a gap with reason `unusable`, the package is not complete, and the schema-narration text ("I have loaded the schema for the fileWrite tool") does not appear as package content.
+3. Given the same re-run 30 leg, When its usability is judged with NO task text supplied at all, Then it is still not usable — the schema-narration / no-artifact judgement is a property of the leg's own text and receipts, not of the task (following the US-213 FS-k contract for tool-schema narration in leg text).
+4. Given a completed leg whose returned text is the same narration-and-framing shape in plain prose (schema opener, framing sentences about the one-pager, planned-write closer) and whose only receipt is a non-write tool execution (a fileList), so it still carries no judged artifact content, When its usability is judged with the task text supplied, Then it is not usable — a receipt for some other tool does not supply the missing artifact.
+5. Given a completed leg that legitimately delivers in text only — a substantive deliverable body carrying the task's distinctive subject terms and audience pain points, with no artifact and no receipts — When its usability is judged and the team package is assembled, Then it is usable and included — a text-only deliverable remains a legitimate leg, and this story judges narration about producing a deliverable, not the absence of a file.
+6. Given a completed text-only leg whose substantive deliverable body carries one trailing planned-action sentence ("I will share the final wording with the team once it is approved."), When its usability is judged with the task text supplied, Then it is usable — a minor narration sentence does not condemn a mostly substantive result (the standing narration-proportion discipline).
+
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-136.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-136.test-harness.mjs`.
+
+`slack-agents/engine/features/us-216-schema-narration-leg-text.feature` (BDD) and `slack-agents/engine/tests/package-schema-narration-leg-text.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
+
+- The judgement lives in `utils/teamPackageAssembly.js`, inside `isUsableSubResult` — no new module, no change to `judgeLegArtifact`'s completion contract.
+- It fires only when the leg carries no judged artifact content (no usable fileWrite-backed content behind it): a leg with genuine judged content is judged by the existing content rules, not by this one.
+- Within that scope, a leg text dominated by tool-schema narration (the US-213 pattern family, extended to the "loaded the schema" and "I will use the <tool> tool to write" phrasings) plus present-tense framing / planned-action sentences about producing the deliverable, with no substantive deliverable-body sentence remaining, is not usable. The judgement needs no task text.
+- Scope guard: assembly/usability layer only. This story does not build a regeneration/retry loop, does not change the finalize read-back wiring, and does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging, and not in the same cycle as the staging copy lands (the standing same-minute copy/post lesson).
+
+**Background:** Gate 3 persona campaign, R-CEO-2 re-run 30 (scored FAIL on plan §2 in the 2026-12-14 13:20 driver run). US-FW-135 / US-215's tested shape did not recur: the CMO leg executed NO tools this cycle and quoted no artifact content. Its raw returned text was included in the package as-is. That text (read back verbatim from the re-run 30 Slack thread, package ts 1797274482.154769) opens with tool-schema narration ("I have loaded the schema for the fileWrite tool. To proceed, I will write a message regarding the one-pager…"), continues with generic framing sections (audience = the execPM, single point = "clarity of the timeline and key milestones" — no Spokbot, no sysadmin/CIO pain points, no positioning), and closes by announcing the fileWrite it never performed ("Now, I will use the fileWrite tool to write this message to the file."). The package's receipts line read "none recorded for the included sub-results".
+
+Why the current judges miss it: US-FW-133 / US-213 judges tool-schema narration in ARTIFACT content, and its leg-text rule (`isToolSchemaNarrationText`) requires at least two hits from a narrow pattern list written for re-run 27's phrasings ("attached the schema", "presenting the schema", "write the fileWrite call"); re-run 30's phrasings ("loaded the schema for the fileWrite tool", "I will use the fileWrite tool to write") hit at most one pattern, and the leg's middle sections are descriptive framing about the deliverable rather than narration patterns at all — so a leg with no artifact behind it, whose text is narration and framing about producing the deliverable end to end, passes every rule and assembles as content.
+
+## Tracking
+
+- GitHub: `stories/US-FW-136-schema-narration-leg-text-no-artifact.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

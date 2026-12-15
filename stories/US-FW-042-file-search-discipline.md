@@ -10,7 +10,25 @@ not find it" is a searched conclusion, not a guessed one.
 
 **Difficulty:** 2 points.
 
-**Tests:** `slack-agents/engine/tests/file-find.test.js`
+**Acceptance criteria:**
+
+1. Given the assembled native tool-loop context
+   (`buildNativeContext`), When it is built, Then it carries
+   the search-before-guessing instruction.
+2. Given a nested sandbox file, When `fileFind` searches by
+   name substring, Then it finds the file and returns
+   sandbox-relative paths, respects its result cap, and refuses
+   traversal/absolutes exactly like its sibling file tools.
+3. Given the native toolbox, When its tools are registered,
+   Then `fileFind` is registered and reachable by the
+   tool-budget shaping — it is not in the always-attached core
+   (`fileList` is) — and the instruction names both tools.
+
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-042.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-042.test-harness.mjs`.
+
+`slack-agents/engine/tests/file-find.test.js`
 (jest) — pins:
 
 - the assembled native tool-loop context
@@ -38,3 +56,10 @@ the same native context that already tells the model how to
 use the tool channel) plus one cheap capability: a recursive
 name search with the sandbox's existing traversal discipline,
 depth/result caps, and receipted execution.
+
+## Tracking
+
+- GitHub: `stories/US-FW-042-file-search-discipline.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

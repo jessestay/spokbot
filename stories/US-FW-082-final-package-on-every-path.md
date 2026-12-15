@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-162-final-package-and-named-tool-grounding.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-082.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-082.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/final-package-named-tool.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands. The contract the tests pin:
@@ -75,3 +77,10 @@ proportion.
 4. Given a completed sub-result whose text opens with one substantive sentence and is then mostly planned-action narration (the re-run 6 CRO shape — narration in half or more of its sentences), When `isUsableSubResult` runs, Then it returns false; and Given a completed sub-result that is mostly substantive work with at most one minor narration sentence, When `isUsableSubResult` runs, Then it returns true.
 5. Given a reply claiming work was shared "using the mcp_slack_slack_post_message tool" and ok receipts naming only other tools (the re-run 6 shape: fileWrite ok, fileList failed), When `checkReplyGrounding` runs, Then it reports a `named_tool` violation; and Given an ok receipt whose tool is exactly the named tool, When `checkReplyGrounding` runs, Then there is no `named_tool` violation.
 6. Given a reply stating a named tool "is not granted for this session" / is not available, When `checkReplyGrounding` runs, Then there is no `named_tool` violation — an honest limitation report is never punished.
+
+## Tracking
+
+- GitHub: `stories/US-FW-082-final-package-on-every-path.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

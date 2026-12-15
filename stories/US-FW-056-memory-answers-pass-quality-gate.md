@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-136-memory-answers-quality-gate.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-056.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-056.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/memory-answer-gate.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/memoryAnswerGate.js`
@@ -66,3 +68,10 @@ is unchanged and still judges the posted text.
 5. Given a run carrying an output schema, When the text-only answer decision is made, Then the decision defers to the schema path with reason `schema`, whatever the memory record count.
 6. Given empty or whitespace-only answer text, When the text-only answer decision is made, Then the answer is never allowed and the reason is `empty`, even when injected memory records exist.
 7. Given a memory record count that is missing or not a number, When the text-only answer decision is made for a local route with no tool work, Then the count is treated as zero and the answer is rejected with reason `no_result`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-056-memory-answers-pass-quality-gate.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

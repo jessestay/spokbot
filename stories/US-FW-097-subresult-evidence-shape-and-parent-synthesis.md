@@ -12,7 +12,11 @@
 5. Given a sub-agent whose generation failed, When its handleDelegation returns, Then it returns the shared delegation-failure shape exactly as before — no tool results are attached to a failed result to make it look like work.
 6. Given any sub-result, When its evidence is counted, Then the caller's objects are not mutated (US-176's no-mutation rule is unchanged).
 
-**Tests:** `slack-agents/engine/features/us-177-subresult-evidence-shape.feature` (BDD) and `slack-agents/engine/tests/parent-orchestration-live-shape.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-097.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-097.test-harness.mjs`.
+
+`slack-agents/engine/features/us-177-subresult-evidence-shape.feature` (BDD) and `slack-agents/engine/tests/parent-orchestration-live-shape.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
 
 - Agent handlers that run generateWithTools (cmo is the probe-proven case; the contract is roster-wide for handlers returning completed results) include the generation's `toolResults` array in their returned result object, alongside the existing response/evidence fields.
 - `agents/execPM.js` — when its counted pre-generation sub-work is positive, the context handed to generateWithTools carries an explicit synthesis instruction: the delegated steps have ALREADY been executed and the parent must NOT re-execute them. When the count is zero, no such instruction is added.
@@ -26,3 +30,10 @@
 - Defect C (duplication mechanism): the parent's generation context is the original imperative request verbatim, plus a "fold this real result into your reply" note when a sub-delegation completed. Nothing instructs the parent not to re-execute the delegated steps, and its full toolbox is attached — so re-execution (or rescue execution, as here) is the expected behavior whenever the parent judges the sub-work thin.
 
 Scope guard: this story covers the sub-result return shape, the parent's synthesis instruction, and their tests only. It does not change countSubResultEvidence's counting rules, the US-168/US-167/US-176 gate and checkpoint behavior, the sub-leg's own tool choice (the CMO's vikunjaComment-to-invented-task attempt is a separate sub-leg quality matter), or any retry cap — and it does not re-post R-CEO-2 or re-run the probe. A fresh probe follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-097-subresult-evidence-shape-and-parent-synthesis.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

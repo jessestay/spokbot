@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-132-sub-delegation-execution.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-052.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-052.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/sub-delegation-execution.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/subDelegation.js`
@@ -70,3 +72,10 @@ ask a teammate does ask the teammate.
 4. Given a directive request that merely mentions another Bot without ordering a delegation, When it is extracted, Then no delegation is extracted and no relay call is made.
 5. Given an explicit delegation order whose relay returns no completed sub-result, When the handler reports the outcome, Then the delegation is reported as attempted-but-uncompleted, never as a completed result the reply may credit to the other Bot.
 6. Given a directive request addressed to the same Bot it would delegate to, When it is extracted, Then no self-delegation is extracted.
+
+## Tracking
+
+- GitHub: `stories/US-FW-052-sub-delegation-execution.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

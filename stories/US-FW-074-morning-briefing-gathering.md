@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-154-morning-briefing-gathering.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-074.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-074.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/morning-briefing.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands. The contract the tests pin:
@@ -73,3 +75,10 @@ normal agent path instead of stalling.
 9. Given standup blockers carrying per-agent failure counts (e.g. "cto: degraded, 98 failed directives"), When the briefing is built, Then each blocker is stated in plain language naming the affected Bot and that its directives are having trouble, with no counts and no "failed directives" tally.
 10. Given a blocker that is a raw engine-gap line (an "[engine]" tag, a gap-type code, or a file path), When the briefing is built, Then that raw line never appears in the briefing — it is omitted or replaced by a plain-language summary containing no tag, code, or path.
 11. Given a briefing with content but no user-owned decisions waiting, When the briefing is built, Then it states explicitly that no decisions are waiting for the user; and given any candidate reply containing raw failure counts, an "[engine]" line, or a file path presented as status, When the briefing quality check runs, Then it flags a raw_metrics violation — and the sanitized deterministic briefing passes its own check.
+
+## Tracking
+
+- GitHub: `stories/US-FW-074-morning-briefing-gathering.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

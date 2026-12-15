@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-149-mcp-server-by-url.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-069.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-069.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/mcp-server-by-url.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/mcpServerConfig.js`
@@ -69,3 +71,10 @@ same surface command servers already use.
 7. Given an http server config whose headers use environment placeholders, When its transport spec is built with those variables present, Then the header values are the expanded values from the environment.
 8. Given an http server config whose header placeholder names a missing environment variable, When its transport spec is built, Then no spec is built and no header value is invented.
 9. Given a grants-shaped server map mixing valid command servers, a valid URL server, and one invalid entry, When the map is validated, Then each server gets its own result and the valid servers still validate.
+
+## Tracking
+
+- GitHub: `stories/US-FW-069-mcp-server-by-url.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

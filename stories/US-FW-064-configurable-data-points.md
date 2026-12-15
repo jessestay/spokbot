@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-144-configurable-data-points.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-064.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-064.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/configurable-data-points.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/dataPointRegistry.js`
@@ -55,7 +57,7 @@ you should be able to configure adding all these data
 points, eventually." The "these data points" are the
 full-lifecycle tracking built by hand the same day for
 Jesse's own operation (spec:
-`~/workspace/goals/income-growth-engine-run-by-muse/files/lifecycle-tracking-spec.md`):
+the income-growth goal's `lifecycle-tracking-spec.md` (operator workspace, `goals/income-growth-engine-run-by-muse/files/`)):
 one chain per product — attention → visit → signup →
 email engagement → product view → cart → checkout →
 purchase — across the website, Payhip, Gumroad,
@@ -92,3 +94,10 @@ filing.
 6. Given a data point defined as not instrumentable, with a gap reason recorded in its definition, When any tracking report is built, Then the point appears as a standing named gap carrying that reason.
 7. Given configured data points for a lifecycle chain (attention, signup, email engagement, checkout, purchase), When a chain view is built for that chain, Then the stages appear in chain order, each one either measured with its value or a named gap.
 8. Given no configuration at all, When a tracking report is built, Then the call fails with a TypeError instead of returning a silently empty report.
+
+## Tracking
+
+- GitHub: `stories/US-FW-064-configurable-data-points.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

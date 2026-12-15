@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-140-legal-specialist-own-llm.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-060.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-060.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/legal-specialist-role.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/legalSpecialistRole.js`
@@ -67,3 +69,10 @@ of this filing.
 5. Given a roster with no Lawyer role, When a legal directive is routed, Then the Lawyer is never named as its assignee and the directive follows the normal routing path.
 6. Given a finished legal task, When its deliverable is checked, Then it is complete only when it returns both the document or analysis and its sources or citations; a result missing the document or missing the citations is reported incomplete, naming what is missing.
 7. Given a fresh crew with no operator model configuration, When the Lawyer's effective model is resolved, Then it is the Lawyer's shipped best-fit default assignment, not the crew default; an operator override replaces the shipped default, and removing the override restores it.
+
+## Tracking
+
+- GitHub: `stories/US-FW-060-legal-specialist-own-llm.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

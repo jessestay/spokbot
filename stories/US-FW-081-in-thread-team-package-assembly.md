@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-161-team-package-assembly.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-081.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-081.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/team-package-assembly.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 planned module `slack-agents/utils/teamPackageAssembly.js` lands.
@@ -71,3 +73,10 @@ gap in the same attempt, and the intake paths consult
 4. Given an expected specialist leg that failed or is missing (the re-run 5 CMO timeout shape), When `assembleTeamPackage` runs, Then that leg appears as an explicit gap entry and a gap line in the package text naming the agent, and `complete` is false — the gap is reported, never silently omitted.
 5. Given an expected specialist leg whose only sub-result is unusable narration (the re-run 5 CCO schema-narration shape), When `assembleTeamPackage` runs, Then that leg is counted as a gap, its narration text does not appear as package content, and `complete` is false.
 6. Given a crew-authored sub-result message that landed top-level (the re-run 5 CRO reply shape, a crew agent id as author or a ts recorded as a sub-result post), When `shouldClaimAsDirective` runs, Then it returns false so the reply is never claimed as a new directive; and Given a human-authored message, When `shouldClaimAsDirective` runs, Then it returns true.
+
+## Tracking
+
+- GitHub: `stories/US-FW-081-in-thread-team-package-assembly.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -38,11 +38,33 @@ function runWithRunContext(ctx, fn) {
   }
   // Fresh store object per run: the claim flag must never leak between
   // two runs that happen to receive the same ctx object.
-  return storage.run({ runId: ctx.runId, checkpointStore: ctx.checkpointStore || null, _claimedBy: null }, fn);
+  // US-168 / US-FW-088: evidenceRequired rides the same channel — the
+  // code that owns the run marks the whole delegation tree as an
+  // action run whose generations may not finalize without executed
+  // tool work, and generateWithTools adopts the flag from here.
+  return storage.run({ runId: ctx.runId, checkpointStore: ctx.checkpointStore || null, evidenceRequired: !!ctx.evidenceRequired, _claimedBy: null }, fn);
 }
 
 function currentRunContext() {
   return storage.getStore() || null;
 }
 
-module.exports = { runWithRunContext, currentRunContext };
+// US-FW-102 / US-182: run fn with the evidence-required flag computed
+// from a sub-leg's OWN task text instead of the parent's. The flag is
+// swapped on the live store for the duration of the leg and restored
+// after — the leg executes while the parent awaits it, so no parent
+// generation can observe the swapped value. Outside a run context
+// this is a plain call.
+async function runWithLegEvidenceRequired(evidenceRequired, fn) {
+  const ctx = storage.getStore();
+  if (!ctx) return fn();
+  const previous = ctx.evidenceRequired;
+  ctx.evidenceRequired = !!evidenceRequired;
+  try {
+    return await fn();
+  } finally {
+    ctx.evidenceRequired = previous;
+  }
+}
+
+module.exports = { runWithRunContext, currentRunContext, runWithLegEvidenceRequired };

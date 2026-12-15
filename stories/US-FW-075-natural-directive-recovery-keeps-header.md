@@ -5,6 +5,8 @@
 **Difficulty:** 3 points.
 
 **Tests:** `slack-agents/engine/features/us-155-natural-recovery-header.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-075.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-075.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/natural-recovery-header.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands. The contract the tests pin:
@@ -66,3 +68,10 @@ asked to parse a bare natural message as a delegation.
 6. Given an expired claim whose stored text is a plain natural-language task for a known agent, When the claim sweep recovers it into the retry queue, Then the requeued text is accepted by that agent's delegation parser with the original task as the request.
 7. Given an expired claim whose stored text already carries its delegation header, When the claim sweep recovers it, Then the requeued text is byte-identical to the stored text.
 8. Given the R-CEO-2 shape end to end (natural task, claim stored in plain form, executing process dies, claim swept, retry drained), When the drained retry reaches the target agent's delegation parser, Then it is accepted — the instant 0.0-second no_result shape cannot recur from a text-shape mismatch.
+
+## Tracking
+
+- GitHub: `stories/US-FW-075-natural-directive-recovery-keeps-header.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

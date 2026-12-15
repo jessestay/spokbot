@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-139-image-graphics-specialist-role.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-059.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-059.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/image-specialist-role.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/imageSpecialistRole.js`
@@ -67,3 +69,10 @@ LLM line; no implementation is part of this filing.
 5. Given a roster with no image specialist role, When an image directive is routed, Then the specialist is never named as its assignee and the directive follows the normal routing path.
 6. Given a finished image task, When its deliverable is checked, Then it is complete only when it returns both a media file and a verification record; a result missing the file or missing the verification is reported incomplete, naming what is missing.
 7. Given a fresh crew with no operator model configuration, When the image specialist's effective model is resolved, Then it is the specialist's shipped best-fit default assignment, not the crew default; an operator override replaces the shipped default, and removing the override restores it.
+
+## Tracking
+
+- GitHub: `stories/US-FW-059-image-graphics-specialist-role.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

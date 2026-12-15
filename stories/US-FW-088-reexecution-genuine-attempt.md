@@ -14,7 +14,11 @@
 7. Given an evidence-backed terminal checkpoint, When its re-execution is planned, Then the plan is "return-outcome"; given a terminal checkpoint with no recorded outcome, the plan is "fail"; given a non-terminal checkpoint (or no checkpoint at all), the plan is "not-terminal".
 8. Given any checkpoint, When its re-execution is planned, Then the caller's checkpoint object is not mutated.
 
-**Tests:** `slack-agents/engine/features/us-168-reexecution-genuine-attempt.feature` (BDD) and `slack-agents/engine/tests/reexecution-genuine-attempt.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned changes land. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-088.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-088.test-harness.mjs`.
+
+`slack-agents/engine/features/us-168-reexecution-genuine-attempt.feature` (BDD) and `slack-agents/engine/tests/reexecution-genuine-attempt.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned changes land. The contract the tests pin:
 
 - `decideTextOnlyAnswer({ ..., evidenceRequired })` (utils/memoryAnswerGate.js) — one new optional input. When `evidenceRequired` is true and the executed tool work count is zero, the decision is `{ allow: false, reason: 'evidence_required' }` regardless of route or injected memory records. The pre-existing decisions keep their precedence: empty text → 'empty', output schema → 'schema', tool work present → 'tool_work'. When `evidenceRequired` is absent or false, every US-136 decision is unchanged.
 - `planTerminalReExecution(checkpoint)` (utils/checkpointResumeGuard.js) — returns 'not-terminal' for a non-terminal or missing checkpoint; for a terminal checkpoint returns 'fail' when there is no recorded outcome, 'return-outcome' when the outcome is evidence-backed (US-167), 'restart-clean' when the outcome is evidence-free and the recorded tool results are empty or missing, and 'resume-history' when the outcome is evidence-free and at least one tool result is recorded. Never mutates the checkpoint.
@@ -31,3 +35,10 @@ The implementation step that follows this story wires: `generateWithTools` (util
 Fixtures: the TDD suite builds the re-run 12 shapes from the live staging checkpoints read on 2026-12-07 (execPM: status done, stepIndex 6, 12 messages of prose + continuation pairs, toolResults []; cmo: done, toolResults [], one failed loadToolSchema turn in history; cco: done, toolResults [failed vikunjaComment, ok fileWrite]) plus the US-136 decision fixtures from the memory-answer-gate suite.
 
 Scope guard: this story covers the gate decision, the re-execution plan, and their wiring only. It does not change the US-136 memory-answer behavior for non-action runs, the US-165 shaping for non-terminal checkpoints, the US-167 evidence assessment, the finalize layer's evidence contract or its action classification regex, the retry/dead-letter caps, or Fix 5's notice — and it does not re-post R-CEO-2. A re-post recommendation follows only after this fix verifies in staging with a targeted execution that records tool executions on a re-executed run.
+
+## Tracking
+
+- GitHub: `stories/US-FW-088-reexecution-genuine-attempt.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

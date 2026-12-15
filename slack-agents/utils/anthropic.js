@@ -17,6 +17,9 @@ const Anthropic = require('@anthropic-ai/sdk');
 // LiteLLM gateway fallback: when this host holds no direct provider key,
 // route through the desktop gateway (budget-first routing is CEO policy).
 const litellm = require('./litellm');
+// US-FW-070 / US-150: tool results are untrusted data, never instructions —
+// every tool-result injection site below wraps its result with this guard.
+const { wrapToolResultAsData } = require('./toolContentGuard');
 
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -40,6 +43,46 @@ function resolveModel(model) {
   if (model === 'smart')            return SMART_MODEL;
   if (model === 'best')             return BEST_MODEL;
   return model; // pass-through if already a full model ID
+}
+
+// ─── Directive context assembly (Phase 4, US-FW-042 / US-FW-043) ────
+//
+// FILE-SEARCH DISCIPLINE (US-FW-042): battery C (Phase 3 slice 1)
+// burned 3 of its 4 model rounds guessing filenames that did not
+// exist (fileRead "status.txt", "task_status.txt") while the real
+// artifacts sat in the sandbox under other names. A missed first
+// lookup must be followed by a search, never a second guess.
+const FILE_SEARCH_DISCIPLINE = 'If a file or result named in the task is not found on your first lookup, search for it with fileList or fileFind before trying another name — never guess a second filename blind. If a search finds nothing, say plainly that you could not locate it.';
+
+// CONCISE EXPERIMENT (US-FW-043): staging-only flag. Phase 3
+// measured decode (~2.24 tok/s under the cap) as the directive
+// latency driver, with round 1 of battery A generating 1,041
+// tokens. MACF_DIRECTIVE_CONCISE=1 tightens the instruction and
+// caps generation tokens so the effect can be MEASURED against
+// the Phase 3 baseline; defaults are unchanged with the flag off.
+const CONCISE_DIRECTIVE_ADDENDUM = 'Concise mode: keep tool-call turns free of prose — emit the tool call only — and keep the final reply to at most three short sentences.';
+const DEFAULT_CONCISE_MAX_TOKENS = 500;
+
+function directiveConciseEnabled() {
+  return process.env.MACF_DIRECTIVE_CONCISE === '1';
+}
+
+function clampDirectiveMaxTokens(maxTokens) {
+  if (!directiveConciseEnabled()) return maxTokens;
+  const cap = Number(process.env.MACF_DIRECTIVE_CONCISE_MAX_TOKENS);
+  const limit = Number.isFinite(cap) && cap > 0 ? cap : DEFAULT_CONCISE_MAX_TOKENS;
+  return Math.min(maxTokens, limit);
+}
+
+// The user-turn context every tool-loop delegation runs with.
+// Extracted from generateWithTools so the discipline sentences
+// above are pinned by tests (engine/tests/file-find.test.js,
+// engine/tests/directive-concise.test.js) instead of living as an
+// untested inline template.
+function buildNativeContext(context, { concise = directiveConciseEnabled() } = {}) {
+  let text = `Task: ${context}\n\nYou have tools available on the native tool channel. Call them when the task needs real output (files, verified links). ${FILE_SEARCH_DISCIPLINE} When the work is done, write your final answer directly in plain prose — never write tool calls or tool results as text. Be concise. No thinking-process narration.`;
+  if (concise) text += `\n\n${CONCISE_DIRECTIVE_ADDENDUM}`;
+  return text;
 }
 
 /**
@@ -281,7 +324,7 @@ const ROLEPLAY_CORRECTION = (syntax) => `Your previous message contained ${synta
  * input, role-played deliverable). Callers must treat ok:false as a failed
  * attempt — never as a deliverable.
  */
-async function generateWithTools({ systemPrompt, context, maxTokens = 2000, model = 'smart', maxToolRounds = 6, agentId = null, taskId = null, outputSchema = null, schemaName = null, runId = null, checkpointStore = null }) {
+async function generateWithTools({ systemPrompt, context, maxTokens = 2000, model = 'smart', maxToolRounds = 6, agentId = null, taskId = null, outputSchema = null, schemaName = null, runId = null, checkpointStore = null, memoryRecordCount = 0, evidenceRequired = undefined, orchestrationEvidenceCount = undefined, synthesisOnly = false }) {
   const { getToolDescriptions, executeTool, executeMcpTool, TOOLS } = require('./agentTools');
   const { EVIDENCE_REQUIREMENT, DEMO_STANDARD, EXECUTION_REQUIREMENT } = require('./agentBase');
   // #807 Phase 2 (US-P2.4): every delegation carries the execution
@@ -308,6 +351,14 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
     } catch { /* static registry only */ }
   }
 
+  // Phase 1 slice 3 (US-FW-038): payload-discipline state. The
+  // shaping decision is computed once nativeContext exists (below);
+  // runTool's loadToolSchema intercept and the native loops'
+  // per-round def attachment close over these two.
+  const toolBudget = require('./toolBudget');
+  const expandedTools = new Set();
+  let shaping = null;
+
   // Phase B (Vikunja #789): run-context fallback. Callers that own a
   // durable run (the directive-work workflow step; the poller's inline
   // fallback) open a run context instead of threading options through
@@ -315,6 +366,7 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
   // context claims the run ID for its agent; a nested call from a
   // different agent (a relay sub-delegation) derives its own
   // deterministic run ID so two conversations never share a checkpoint.
+  let derivedLegRun = false;
   if (!runId || !checkpointStore) {
     try {
       const ctx = require('../engine/runContext').currentRunContext();
@@ -323,12 +375,42 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           const me = agentId || 'agent';
           if (!ctx._claimedBy) { ctx._claimedBy = me; runId = ctx.runId; }
           else if (ctx._claimedBy === me) { runId = ctx.runId; }
-          else { runId = `${ctx.runId}:${me}`; }
+          else { runId = `${ctx.runId}:${me}`; derivedLegRun = true; }
         }
         if (!checkpointStore && ctx.checkpointStore) checkpointStore = ctx.checkpointStore;
       }
     } catch { /* the context is an enhancement; its absence changes nothing */ }
   }
+
+  // US-168 / US-FW-088: an evidence-required run (an action delegation,
+  // marked by whoever opened the run context) may not finalize on a
+  // text-only answer — the quality gate below consults this flag, so a
+  // prose turn can no longer become a terminal evidence-free 'done'
+  // checkpoint through the US-136 memory-answer exception. An explicit
+  // option always wins; the context only supplies it.
+  if (evidenceRequired === undefined) {
+    evidenceRequired = false;
+    try {
+      const ctx = require('../engine/runContext').currentRunContext();
+      if (ctx && ctx.evidenceRequired) evidenceRequired = true;
+    } catch { /* the context is an enhancement; its absence changes nothing */ }
+  }
+
+  // US-176 / US-FW-096: the successful sub-work a coordinating
+  // parent executed before this generation (counted by
+  // utils/orchestrationEvidence.js at the agent layer). It feeds
+  // the quality gate as orchestrationWorkCount and is recorded on
+  // every checkpoint this run saves, so the terminal assessment
+  // judges the same evidence. An explicit option wins; the run
+  // context only supplies it. Non-numeric counts as zero.
+  if (orchestrationEvidenceCount === undefined) {
+    orchestrationEvidenceCount = 0;
+    try {
+      const ctx = require('../engine/runContext').currentRunContext();
+      if (ctx && Number.isFinite(ctx.orchestrationEvidenceCount)) orchestrationEvidenceCount = ctx.orchestrationEvidenceCount;
+    } catch { /* the context is an enhancement; its absence changes nothing */ }
+  }
+  const orchestrationCount = Number.isFinite(orchestrationEvidenceCount) ? orchestrationEvidenceCount : 0;
 
   const toolResults = [];
   const violations = new Map();
@@ -359,6 +441,19 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
   // Execute one tool call through the gateway choke point (validation +
   // receipts happen inside executeTool) and track repeated violations.
   async function runTool(toolName, args, toolCall) {
+    // Phase 1 slice 3 (US-FW-038): the loadToolSchema meta-tool is
+    // harness plumbing, resolved here against the FULL registry.
+    // It is deliberately NOT recorded in toolResults: loading a
+    // schema is not executed tool work, so the #807 quality gate
+    // still requires a real tool call before a local route may
+    // finalize. A successful load adds the tool's full def to the
+    // attached set for the next turn (the native loops rebuild
+    // their defs per round from expandedTools).
+    if (toolName === toolBudget.LOAD_TOOL_NAME) {
+      const res = toolBudget.resolveLoad(toolbox, args || {});
+      if (res.expandedName) expandedTools.add(res.expandedName);
+      return { result: res.result, repeatedViolation: false };
+    }
     // #807 Phase 2 (US-P2.5): MCP-backed tools dispatch through
     // executeMcpTool (grant re-check + receipt inside); a hallucinated
     // mcp_ name that this agent was never offered fails as permission.
@@ -449,7 +544,55 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
     return fail('round_exhausted_with_work', { roundExhaustedWithWork: true, okReceipts });
   };
 
-  const nativeContext = `Task: ${context}\n\nYou have tools available on the native tool channel. Call them when the task needs real output (files, verified links). When the work is done, write your final answer directly in plain prose — never write tool calls or tool results as text. Be concise. No thinking-process narration.`;
+  const nativeContext = buildNativeContext(context);
+  // US-FW-043: the concise experiment clamps generation for the
+  // whole delegation when its flag is on (identity otherwise).
+  maxTokens = clampDirectiveMaxTokens(maxTokens);
+
+  // Phase 1 slice 3 (US-FW-038): payload discipline. If the
+  // assembled payload (system + user + FULL tool defs) exceeds the
+  // token budget, attachment is shaped: the core tools plus
+  // loadToolSchema in full, every other granted tool named in a
+  // compact index appended to the system prompt. Dispatch is
+  // unaffected — runTool always resolves against the full toolbox.
+  // When shaping does not engage (shaping === null) the attachment
+  // is byte-for-byte the legacy behavior.
+  {
+    const payloadBudget = toolBudget.budgetFromEnv();
+    if (synthesisOnly) {
+      // US-180 / US-FW-100: a synthesis-only generation attaches no
+      // tools at all, so payload shaping (which exists to shape tool
+      // attachment) does not engage.
+      console.log('[generateWithTools] synthesisOnly: no tools attached or executed for this generation (US-180)');
+    } else if (payloadBudget > 0) {
+      shaping = toolBudget.createToolShaping(toolbox, {
+        budgetTokens: payloadBudget,
+        systemText: systemPrompt,
+        userText: nativeContext,
+        serializeDefs: (subset) => JSON.stringify(openAiToolDefs(subset)),
+      });
+      if (shaping) {
+        // US-FW-140 / US-218: an over-budget shaping means the fixed
+        // text plus core definitions alone exceed the budget — no
+        // index truncation can make this turn fit. Refuse BEFORE any
+        // model call with the classified payload_over_budget failure
+        // instead of sending the payload and burning model-route
+        // timeouts (re-run 32: CMO/CCO legs, 2 x 300s per leg, no
+        // artifact written).
+        if (shaping.overBudget) {
+          console.log(`[generateWithTools] payload_over_budget: fixed text ${shaping.fixedTokens} tok + core definitions exceed budget ${payloadBudget} (shaped est ${shaping.estimate} tok) — refusing turn before any model call`);
+          return fail('payload_over_budget', {
+            error: `Payload over budget: fixed text ${shaping.fixedTokens} tokens plus core tool definitions exceed the ${payloadBudget}-token budget (shaped estimate ${shaping.estimate} tokens); the turn was refused before any model call.`,
+            fixedTokens: shaping.fixedTokens,
+            estimate: shaping.estimate,
+            budgetTokens: payloadBudget,
+          });
+        }
+        systemPrompt = `${systemPrompt}\n\n${shaping.indexText}`;
+        console.log(`[generateWithTools] payload discipline: full attachment ~${shaping.fullEstimate} tok exceeds budget ${payloadBudget} — shaped mode (core ${shaping.coreNames.length} full + meta, ${shaping.deferredNames.length} indexed at level ${shaping.indexLevel}, est ${shaping.estimate} tok)`);
+      }
+    }
+  }
 
   // ─── Step resilience (Oct 15, 2026 — Jesse's order) ──────────────────────
   // An empty or failed LLM step must not kill the whole delegation. All
@@ -464,6 +607,25 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
   // dead-letter auto-requeue picks the work back up on a later cycle.
   const stepDeadlineMs = () => Number(process.env.MACF_STEP_DEADLINE_MS || 240000);
   const stepBackoffBaseMs = () => Number(process.env.MACF_STEP_BACKOFF_MS || 10000);
+  // US-FW-080 / US-160 (Gate 3): empty-streak fail-fast at the STEP
+  // boundary. A step whose model calls keep returning empty used to
+  // retry until the step deadline and then requeue the whole
+  // directive, burning all six lifetime attempts across sub-runs
+  // (R-CEO-2 re-run 4). Now, at the exported streak cap the step
+  // throws the structured non-retryable step failure (errorClass
+  // no_result, stepFailure attached) so the parent run can finish
+  // honestly in the same attempt. Below the cap the step-retry
+  // behavior above is unchanged, and a successful turn resets the
+  // streak. chatTurn's own leg rotation is NOT touched — it keeps
+  // its rotate-then-all-models-failed contract.
+  const stepPayloadBudget = require('./stepPayloadBudget');
+  function emptyStreakError(step, consecutiveEmpties) {
+    const failure = stepPayloadBudget.buildStepFailure({ step, consecutiveEmpties });
+    const err = new Error(`LLM step ${step} failed fast: ${consecutiveEmpties} consecutive empty response(s) (empty_response_streak)`);
+    err.errorClass = 'no_result';
+    err.stepFailure = failure;
+    return err;
+  }
   const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
   function compactMessages(messages) {
     let lastToolIdx = -1;
@@ -477,7 +639,6 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
 
   // ─── Native loop: LiteLLM gateway route (OpenAI-style tools) ─────────────
   async function gatewayNativeLoop() {
-    const tools = openAiToolDefs(toolbox);
     // Phase A checkpointing (US-A1/A2, Vikunja #789): when the caller
     // supplies a run ID + checkpoint store, this loop writes a checkpoint
     // after EVERY durability boundary — one completed LLM call, or one
@@ -520,13 +681,95 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
     if (checkpointing) {
       let existing = null;
       try { existing = await checkpointStore.loadCheckpoint(runId); } catch { existing = null; }
+      // US-FW-102 / US-182: a sub-leg checkpoint that ends with an
+      // assistant turn and carries no successful tool work is the
+      // recorded shape of a gate-rejected text-only attempt —
+      // resuming it replays the same answer into the same rejection
+      // (R-CEO-2 re-run 19, cmo/cco legs). Quarantine it and start
+      // the leg fresh. Parent (non-derived) runs are untouched.
+      if (existing && derivedLegRun) {
+        try {
+          const { assessLegCheckpointResume } = require('./decompositionLegContract');
+          if (assessLegCheckpointResume(existing) === 'restart-fresh') {
+            console.log(`[generateWithTools] run ${runId} leg checkpoint is a gate-rejected text-only attempt — quarantining and restarting fresh (US-182)`);
+            try { await checkpointStore.quarantineCheckpoint(runId, 'gate-rejected leg checkpoint with no successful tool work — restarting fresh (US-182)'); } catch { /* best-effort; the fresh start is not optional */ }
+            existing = null;
+          }
+        } catch { /* the contract is an enhancement; its absence changes nothing */ }
+      }
       if (existing) {
         const cpMod = require('./checkpointStore');
         const vRecord = cpMod.validateCheckpoint(existing);
         const vHistory = vRecord.valid ? cpMod.validateHistory(existing.messages) : { valid: false, errors: [] };
         if (vRecord.valid && vHistory.valid) {
+          // US-165 / US-FW-085: shape the resume before the model sees it.
+          // A terminal checkpoint is never re-driven — its recorded
+          // outcome is the result. A non-terminal history ending in a
+          // finished assistant turn gains a user continuation turn,
+          // because handed over as-is it deterministically empties on
+          // the local models (the conversation already looks complete).
+          const guard = require('./checkpointResumeGuard');
+          const assessment = guard.assessCheckpointResume(existing);
+          let reExecuteTerminal = false;
+          let reExecPlan = null;
+          if (assessment === 'complete') {
+            // US-167 / US-FW-087: only an evidence-backed terminal outcome
+            // may be returned with no model call. An evidence-free terminal
+            // checkpoint (recorded from an attempt with no successful tool
+            // execution — R-CEO-2 re-run 11) is re-executed through the
+            // resume shaping below instead of short-circuiting every retry.
+            const terminalOutcome = guard.assessTerminalOutcome(existing);
+            const recorded = typeof existing.response === 'string' ? existing.response : '';
+            if (terminalOutcome === 'evidence-backed' && recorded.trim()) {
+              console.log(`[generateWithTools] run ${runId} checkpoint is terminal (${existing.status}) — returning its recorded outcome, no model call`);
+              const resumeTokens = cpMod.buildResumeState(existing).tokens;
+              return { done: finish({ response: recorded, usage: { ...resumeTokens }, checkpointComplete: true }) };
+            }
+            if (terminalOutcome === 'evidence-free') {
+              console.log(`[generateWithTools] run ${runId} checkpoint is terminal (${existing.status}) but its recorded outcome carries no evidence — re-executing instead of returning it (US-167)`);
+              reExecuteTerminal = true;
+              // US-168 / US-FW-088: an evidence-free checkpoint that
+              // recorded NO tool work holds only the failed attempt's
+              // own prose — resuming it replays the narration instead
+              // of attempting the work (R-CEO-2 re-run 12). The plan
+              // decides below: restart-clean skips the resume shaping;
+              // resume-history (failed tool work recorded) keeps it.
+              reExecPlan = guard.planTerminalReExecution(existing);
+            } else {
+              console.log(`[generateWithTools] run ${runId} checkpoint is terminal (${existing.status}) with no recorded outcome — failing without a model call`);
+              return { failure: fail('no_result', { checkpointComplete: true, gateReason: 'terminal checkpoint resumed with no recorded outcome (US-165)' }) };
+            }
+          }
+          if (reExecPlan === 'restart-clean') {
+            // US-168 / US-FW-088: nothing was ever executed in the
+            // recorded run, so its history carries only the failed
+            // prose answer. Restart from the fresh task context
+            // (messages/stepIndex/toolResults stay as initialized
+            // above) instead of resuming that history.
+            console.log(`[generateWithTools] run ${runId} evidence-free terminal checkpoint recorded no tool work — restarting clean instead of resuming its prose history (US-168)`);
+            // The store's monotonic guard would otherwise refuse this
+            // run's lower step indexes and keep the evidence-free
+            // record in place; quarantine it (the US-165 validation
+            // pattern) so the fresh attempt's checkpoints supersede it.
+            try { await checkpointStore.quarantineCheckpoint(runId, 'evidence-free terminal checkpoint with no recorded tool work — restarting clean (US-168)'); } catch { /* best-effort; the fresh attempt proceeds either way */ }
+          } else {
           const resume = cpMod.buildResumeState(existing);
-          messages = resume.messages;
+          const historyEndsWithAssistant = Array.isArray(resume.messages) && resume.messages.length > 0 && resume.messages[resume.messages.length - 1].role === 'assistant';
+          const needsContinuation = assessment === 'needs-continuation' || (reExecuteTerminal && historyEndsWithAssistant);
+          if (needsContinuation && !reExecuteTerminal) {
+            messages = guard.prepareResumeMessages(existing);
+          } else if (needsContinuation && reExecuteTerminal) {
+            // prepareResumeMessages returns null for terminal checkpoints,
+            // so shape the re-execution history here: deep copy + the
+            // US-165 continuation turn when it ends with an assistant turn.
+            messages = JSON.parse(JSON.stringify(resume.messages));
+            messages.push({ role: 'user', content: guard.CONTINUATION_TEXT });
+          } else {
+            messages = resume.messages;
+          }
+          if (needsContinuation) {
+            console.log(`[generateWithTools] run ${runId} checkpoint history ends with an assistant turn — appended the US-165 continuation turn for resume`);
+          }
           stepIndex = resume.stepIndex;
           tokenTotals.promptTokens = resume.tokens.promptTokens;
           tokenTotals.completionTokens = resume.tokens.completionTokens;
@@ -534,6 +777,7 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           if (resume.tokens.cacheCreationTokens !== undefined) tokenTotals.cacheCreationTokens = resume.tokens.cacheCreationTokens;
           for (const tr of resume.toolResults) toolResults.push(tr);
           console.log(`[generateWithTools] resuming run ${runId} from checkpoint at step ${stepIndex}`);
+          }
         } else {
           const reason = [...(vRecord.errors || []), ...(vHistory.errors || [])].join('; ') || 'invalid checkpoint';
           try { await checkpointStore.quarantineCheckpoint(runId, `checkpoint failed validation: ${reason}`); } catch { /* quarantine is recorded best-effort; the clean start is not optional */ }
@@ -551,6 +795,7 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
         await checkpointStore.saveCheckpoint(runId, {
           messages, stepIndex, toolResults,
           tokens: { ...tokenTotals }, status,
+          orchestrationEvidenceCount: orchestrationCount,
           ...(response !== undefined ? { response } : {}),
         });
       } catch (e) {
@@ -559,21 +804,31 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
     }
     let syntaxStrikes = 0;
     // #807 Phase 1 QUALITY GATE (US-P1.3): track which route answered each
-    // turn. The local routes are the desktop Ollama models (macf-local =
-    // qwen3.5:4b, macf-cheap = qwen2.5:3b) — the no-spend second route. A
+    // turn. The local routes are the Ollama models (macf-local-smart =
+    // qwen3:8b, the local-first profile's primary leg; macf-local =
+    // qwen3.5:4b, macf-cheap = qwen2.5:3b) — the no-spend routes. A
     // run whose FINAL answer came from a local route may only finalize on
     // verifiable work: >=1 executed tool call, or a schema-valid typed
     // deliverable (judged above). A local text-only answer is no_result —
     // it requeues for a full-strength route, never a stamped completion.
-    const LOCAL_ROUTES = new Set(['macf-local', 'macf-cheap']);
+    // KEEP IN SYNC with utils/litellm.js LOCAL_ROUTES (Phase 1 slice 2:
+    // macf-local-smart was missing here, so the primary local leg's
+    // text-only answers escaped this gate entirely during the soak).
+    const LOCAL_ROUTES = new Set(['macf-local', 'macf-local-smart', 'macf-cheap']);
     const isLocalRoute = (r) => !!r && LOCAL_ROUTES.has(r);
     let lastRoute = null;
     const routeStamp = () => (isLocalRoute(lastRoute) ? { localRoute: true, answeredByRoute: lastRoute } : {});
     const deadline = Date.now() + stepDeadlineMs();
     for (let round = 0; round <= maxToolRounds; round++) {
-      const wantTools = round < maxToolRounds;
+      const wantTools = !synthesisOnly && round < maxToolRounds;
+      // Phase 1 slice 3: defs are rebuilt per round so a tool whose
+      // schema was loaded mid-run (loadToolSchema) joins the
+      // attached set; unshaped runs attach the full toolbox as before.
+      // US-180: synthesisOnly attaches no tool defs at all.
+      const tools = synthesisOnly ? [] : (shaping ? openAiToolDefs(shaping.attachedToolbox(expandedTools)) : openAiToolDefs(toolbox));
       let turn;
       let stepFailures = 0;
+      let emptyStreak = 0;
       for (;;) {
         try {
           turn = await litellm.chatTurn({
@@ -588,7 +843,17 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           const retryable = /all models failed|empty/i.test(err.message || '');
           if (!retryable || Date.now() >= deadline) throw err;
           stepFailures++;
-          if (/empty/i.test(err.message || '')) rotateSessionAfterEmpty();
+          if (/empty/i.test(err.message || '')) {
+            rotateSessionAfterEmpty();
+            // US-160: an error whose detail is empties is an empty
+            // step outcome — count it toward the streak and fail the
+            // step fast at the cap.
+            emptyStreak++;
+            if (stepPayloadBudget.emptyStreakDecision({ consecutiveEmpties: emptyStreak }) === 'fail_step') {
+              console.log(`[generateWithTools] empty streak ${emptyStreak} at step ${round} — failing step fast (US-160) instead of retrying to the deadline`);
+              throw emptyStreakError(round, emptyStreak);
+            }
+          }
           if (stepFailures === 2) compactMessages(messages);
           const wait = Math.min(stepBackoffBaseMs() * Math.pow(2, stepFailures - 1), 80000);
           console.log(`[generateWithTools] step failed (${String(err.message).slice(0, 100)}); step retry ${stepFailures} in ${wait}ms — completed work is preserved`);
@@ -602,6 +867,13 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
         if (!hasCalls && !hasText && Date.now() < deadline) {
           // Empty turn: a failed STEP, not a spent round. Retry the step.
           stepFailures++;
+          emptyStreak++;
+          // US-160: at the streak cap the step fails fast with the
+          // structured failure instead of retrying to the deadline.
+          if (stepPayloadBudget.emptyStreakDecision({ consecutiveEmpties: emptyStreak }) === 'fail_step') {
+            console.log(`[generateWithTools] empty streak ${emptyStreak} at step ${round} — failing step fast (US-160) instead of retrying to the deadline`);
+            throw emptyStreakError(round, emptyStreak);
+          }
           rotateSessionAfterEmpty();
           if (stepFailures === 2) compactMessages(messages);
           const wait = Math.min(stepBackoffBaseMs() * Math.pow(2, stepFailures - 1), 80000);
@@ -609,6 +881,7 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           await sleepMs(wait);
           continue;
         }
+        emptyStreak = 0; // US-160: a non-empty turn resets the streak (SPB-e)
         break;
       }
       if (turn && turn.route) lastRoute = turn.route;
@@ -627,6 +900,18 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           tokenTotals.cacheCreationTokens = (tokenTotals.cacheCreationTokens || 0) + (Number(turn.usage.cacheCreationTokens) || 0);
         }
       }
+      if (calls.length && synthesisOnly) {
+        // US-180 / US-FW-100: the model attempted a tool call on a
+        // synthesis-only generation (some routes return calls even
+        // when none were offered). Execute NOTHING — no tool results
+        // are banked and no side effect occurs — and steer the model
+        // back to writing its final answer from the banked sub-work.
+        console.log(`[generateWithTools] synthesisOnly: refused ${calls.length} attempted tool call(s) without executing (US-180)`);
+        if (turn.text) messages.push({ role: 'assistant', content: turn.text });
+        messages.push({ role: 'user', content: 'Tools are disabled for this generation: the delegated steps have already been executed by the sub-agent(s). Do not call any tool. Write your final answer now from the sub-work already done, naming who provided each result.' });
+        await saveCheckpoint('running');
+        continue;
+      }
       if (calls.length) {
         messages.push({
           role: 'assistant',
@@ -643,7 +928,7 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
           const tc = calls[i];
           const id = tc.id || `call_${round}_${i}`;
           const { result, repeatedViolation, violationSig } = await runTool(tc.toolName, tc.args || {}, tc);
-          messages.push({ role: 'tool', tool_call_id: id, content: JSON.stringify(result).slice(0, 2000) });
+          messages.push({ role: 'tool', tool_call_id: id, content: wrapToolResultAsData(tc.toolName, JSON.stringify(result).slice(0, 2000)) });
           if (repeatedViolation) {
             // CEO BUILD 7: one final-correction round naming the exact
             // violated fields before invalid_input may end the run.
@@ -697,9 +982,30 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
       // with zero executed tool work is NOT a completion. Fail it as
       // no_result so the dead-letter/requeue machinery retries the work
       // when a full-strength route is healthy again.
-      if (isLocalRoute(lastRoute) && toolResults.length === 0) {
-        console.log(`[generateWithTools] quality gate: local route (${lastRoute}) text-only answer rejected as no_result — no executed tool work to verify`);
-        return { failure: fail('no_result', { localRoute: true, answeredByRoute: lastRoute, gateReason: 'local route final answer without executed tool work or a schema-valid deliverable (#807 Phase 1 quality gate)' }) };
+      // US-FW-098 (US-178): gate entry keys on SUCCESSFUL own tool
+      // executions, not raw attempts — a failed-only list must reach
+      // the evidence gate instead of bypassing US-168/US-176.
+      const successfulToolWorkCount = toolResults.filter(t => t && t.result && t.result.ok === true).length;
+      if (isLocalRoute(lastRoute) && successfulToolWorkCount === 0) {
+        // US-FW-056 (US-136): an answer backed by memory records
+        // injected into this generation (US-FW-055) has verifiable
+        // provenance behind it — it is a memory answer, not a bare
+        // no_result. The decision layer decides; anything it does
+        // not allow keeps the #807 rejection exactly as before.
+        const { decideTextOnlyAnswer } = require('./memoryAnswerGate');
+        const gateDecision = decideTextOnlyAnswer({
+          isLocalRoute: true, toolWorkCount: successfulToolWorkCount,
+          memoryRecordCount, hasOutputSchema: !!outputSchema, text,
+          evidenceRequired: !!evidenceRequired,
+          orchestrationWorkCount: orchestrationCount,
+        });
+        if (!gateDecision.allow) {
+          console.log(`[generateWithTools] quality gate: local route (${lastRoute}) text-only answer rejected as no_result — no executed tool work to verify`);
+          return { failure: fail('no_result', { localRoute: true, answeredByRoute: lastRoute, gateReason: gateDecision.reason === 'evidence_required'
+            ? 'local route final answer without executed tool work on an evidence-required (action) run — the memory-answer exception does not finalize action delegations (US-168)'
+            : 'local route final answer without executed tool work or a schema-valid deliverable (#807 Phase 1 quality gate)' }) };
+        }
+        console.log(`[generateWithTools] quality gate: local route (${lastRoute}) text-only answer allowed as ${gateDecision.reason} — backed by ${memoryRecordCount} injected memory record(s)`);
       }
       messages.push({ role: 'assistant', content: text });
       // Final boundary: the completed delegation's last checkpoint is 'done'.
@@ -778,11 +1084,14 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
 
   // ─── Native loop: direct Anthropic SDK route (tool_use blocks) ───────────
   async function sdkNativeLoop() {
-    const tools = anthropicToolDefs(toolbox);
     const messages = [{ role: 'user', content: nativeContext }];
     let syntaxStrikes = 0;
     for (let round = 0; round <= maxToolRounds; round++) {
-      const wantTools = round < maxToolRounds;
+      const wantTools = !synthesisOnly && round < maxToolRounds;
+      // Phase 1 slice 3: same per-round shaped attachment as the
+      // gateway loop (see gatewayNativeLoop).
+      // US-180: synthesisOnly attaches no tool defs at all.
+      const tools = synthesisOnly ? [] : (shaping ? anthropicToolDefs(shaping.attachedToolbox(expandedTools)) : anthropicToolDefs(toolbox));
       const resp = await client.messages.create({
         model: resolveModel(model),
         max_tokens: maxTokens,
@@ -799,13 +1108,21 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
       discipline.observeText(text);
       const calls = blocks.filter(b => b.type === 'tool_use')
         .map(b => ({ id: b.id, toolName: b.name, args: b.input || {} }));
+      if (calls.length && synthesisOnly) {
+        // US-180 / US-FW-100: execute nothing on a synthesis-only
+        // generation; steer back to a text final answer.
+        console.log(`[generateWithTools] synthesisOnly: refused ${calls.length} attempted tool call(s) without executing (US-180)`);
+        if (text) messages.push({ role: 'assistant', content: text });
+        messages.push({ role: 'user', content: 'Tools are disabled for this generation: the delegated steps have already been executed by the sub-agent(s). Do not call any tool. Write your final answer now from the sub-work already done, naming who provided each result.' });
+        continue;
+      }
       if (calls.length) {
         messages.push({ role: 'assistant', content: blocks });
         const resultBlocks = [];
         const batchNotes = [];
         for (const tc of calls) {
           const { result, repeatedViolation, violationSig } = await runTool(tc.toolName, tc.args);
-          resultBlocks.push({ type: 'tool_result', tool_use_id: tc.id, content: JSON.stringify(result).slice(0, 2000) });
+          resultBlocks.push({ type: 'tool_result', tool_use_id: tc.id, content: wrapToolResultAsData(tc.toolName, JSON.stringify(result).slice(0, 2000)) });
           if (repeatedViolation) {
             // CEO BUILD 7: same final-correction contract as the gateway loop.
             if (discipline.escalationAvailable(violationSig)) {
@@ -938,14 +1255,22 @@ async function generateWithTools({ systemPrompt, context, maxTokens = 2000, mode
         return finish({ response });
       }
 
+      if (synthesisOnly) {
+        // US-180 / US-FW-100: a synthesis-only generation executes no
+        // tools on any route, including this text-emulation fallback.
+        console.log(`[generateWithTools] synthesisOnly: refused attempted tool call ${toolName} without executing (US-180)`);
+        conversation += `\n\nTools are disabled for this generation: the delegated steps have already been executed by the sub-agent(s). Do not call any tool. Write your final response now from the sub-work already done, naming who provided each result.`;
+        continue;
+      }
+
       const { result, repeatedViolation } = await runTool(toolName, toolArgs);
       if (repeatedViolation) return fail('invalid_input');
-      conversation += `\n\n[Your tool call: ${toolName}]\n[Tool result: ${JSON.stringify(result).slice(0, 2000)}]\n\nContinue: use another tool if needed, or write your final response.`;
+      conversation += `\n\n[Your tool call: ${toolName}]\n${wrapToolResultAsData(toolName, JSON.stringify(result).slice(0, 2000))}\n\nContinue: use another tool if needed, or write your final response.`;
     }
 
     // Max rounds reached — get final response without tools.
     const { isGarbledOutput } = require('./delegation');
-    const finalPrompt = `Context: ${context}\n\n${EVIDENCE_REQUIREMENT}\n\n${DEMO_STANDARD}\n\nTool results from your work:\n${toolResults.map(t => `- ${t.tool}: ${JSON.stringify(t.result).slice(0, 500)}`).join('\n')}\n\nWrite your final response now, incorporating the tool results above.\n\nDO NOT output any [TOOL:] lines or <|tool_call_start|> blocks. Your tools are done. Just write the professional response.`;
+    const finalPrompt = `Context: ${context}\n\n${EVIDENCE_REQUIREMENT}\n\n${DEMO_STANDARD}\n\nTool results from your work:\n${toolResults.map(t => wrapToolResultAsData(t.tool, JSON.stringify(t.result).slice(0, 500))).join('\n')}\n\nWrite your final response now, incorporating the tool results above.\n\nDO NOT output any [TOOL:] lines or <|tool_call_start|> blocks. Your tools are done. Just write the professional response.`;
     let finalResponse;
     try {
       finalResponse = await chatWithRetry({
@@ -1066,7 +1391,7 @@ async function generateStructured({ systemPrompt, input, outputSchema, schemaNam
   return { ok: false, errorClass: 'invalid_deliverable', validationErrors: lastErrors };
 }
 
-module.exports = { chat, generateProactivePost, generateReport, generateWithTools, generateStructured, findUnexecutedCallSyntax, openAiToolDefs, normalizeStrictSchema, QUICK_MODEL, SMART_MODEL, BEST_MODEL,
+module.exports = { chat, generateProactivePost, generateReport, generateWithTools, generateStructured, findUnexecutedCallSyntax, openAiToolDefs, normalizeStrictSchema, buildNativeContext, directiveConciseEnabled, clampDirectiveMaxTokens, QUICK_MODEL, SMART_MODEL, BEST_MODEL,
   // True when this host can actually call the model: a direct provider key,
   // or the LiteLLM gateway path (desktop, budget-first). Hosts with neither
   // run the engine in watch mode: lock + board scan + Jesse-gated pings only.

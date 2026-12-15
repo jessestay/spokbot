@@ -12,6 +12,8 @@ blaming the wrong machine.
 
 **Tests:** `engine/tests/desktop-health.test.js`, `engine/tests/desktop-probe.test.js`, `engine/tests/mcp/desktop-agent.connectivity.test.js`, and `engine/tests/mcp/desktop-commander.connectivity.test.js` (jest).
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-019.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-019.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). The desktop is the
 operator's machine on a Wi-Fi-only path behind the Tailscale tunnel
 proxy; its failure modes are layered (tunnel refusing all
@@ -38,3 +40,10 @@ assertions; no suite was rewritten.
    desktop-agent is defined and granted to the CTO and
    desktop-commander is defined and granted, and both connect and
    list tools end to end.
+
+## Tracking
+
+- GitHub: `stories/US-FW-019-desktop-integration.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -4,8 +4,8 @@ Feature: The bundled Postiz tool deletes a published post from the platform itse
   Facebook itself and prove it gone before marking anything
   deleted, so that a duplicated or mistaken post is removed by
   a tool call instead of a fragile browser session.
-  (Acceptance suite: engine/tests/postiz-tool-delete.test.js;
-  live acceptance: the Gate 4 duplicate drill in the launch
+  (Acceptance suite: engine/tests/postiz-tool-delete.test.js)
+  (Live acceptance: the Gate 4 duplicate drill in the launch
   driver's TOOL-INTEGRATION TEST ROSTER — a mock-only pass does
   not count)
 

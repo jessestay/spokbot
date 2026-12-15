@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-159-execpm-team-decomposition.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-079.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-079.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/task-decomposition.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 planned module `slack-agents/utils/taskDecomposition.js` and its
@@ -82,3 +84,10 @@ what.
 6. Given a reply claiming a completed action that an ok receipt backs (a slackPost receipt for a claimed post, a fileWrite receipt for a claimed file), When `checkTeamWorkReply` runs, Then it returns no `unbacked_action_claim` violation for that claim.
 7. Given a reply reporting delegation to a named agent with a completed sub-result from that agent on record, When `checkTeamWorkReply` runs, Then it returns no violation for that report.
 8. Given an honest reply that reports only completed, receipt-backed work and no future-intent narration, When `checkTeamWorkReply` runs, Then it returns no violations.
+
+## Tracking
+
+- GitHub: `stories/US-FW-079-execpm-decomposes-and-delegates.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

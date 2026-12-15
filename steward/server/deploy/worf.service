@@ -1,0 +1,17 @@
+[Unit]
+Description=Worf steward service (server) — receipts-only local API
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/worf
+Environment=PYTHONPATH=/home/ubuntu/worf/src
+ExecStart=/usr/bin/python3 -m worfwatch.service --config /home/ubuntu/worf/config/watch.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

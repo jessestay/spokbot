@@ -12,7 +12,34 @@ its full schema first via the `loadToolSchema` meta-tool.
 
 **Difficulty:** 5 points.
 
+**Acceptance criteria:**
+
+1. Given tool definitions to attach to a turn, When their size is
+   estimated, Then the token estimator produces the estimate the
+   attachment decision uses.
+2. Given an assembled payload that fits the budget, When tool
+   definitions are attached, Then every tool is attached in full,
+   with no behavior change.
+3. Given a CTO-shaped payload (real CTO system prompt + native
+   registry + a measured-size MCP set) that exceeds the budget,
+   When the payload is shaped, Then the shaped payload estimate
+   is ≤ 5,000 tokens, the core tools and the meta-tool are
+   attached in full, and every toolbox tool is still named in the
+   attached defs or the index.
+4. Given a 250-tool toolbox, When the index degradation ladder is
+   applied, Then the payload still fits at the name-only level
+   and no tool is dropped.
+5. Given a mocked-transport run in which the model loads a
+   deferred tool's schema, When the next turn is assembled, Then
+   that turn carries the tool's full definition and the tool
+   really executes.
+6. Given a deferred tool called directly without loading its
+   schema first, When dispatch runs, Then the tool executes —
+   dispatch is never gated by attachment.
+
 **Tests:** `slack-agents/engine/tests/tool-budget.test.js`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-038.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-038.test-harness.mjs`.
 (jest) — pins the shaping contract for
 `slack-agents/utils/toolBudget.js` and its wiring in
 `slack-agents/utils/anthropic.js` (`generateWithTools`): the
@@ -48,3 +75,10 @@ numbers. The fix shapes the ATTACHMENT, never the registry:
 unchanged, role gates and MCP grant checks are unchanged, and
 the #807 quality gate is unchanged (a `loadToolSchema` call is
 harness plumbing and does not count as executed tool work).
+
+## Tracking
+
+- GitHub: `stories/US-FW-038-payload-discipline.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

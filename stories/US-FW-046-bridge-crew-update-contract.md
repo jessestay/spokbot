@@ -12,6 +12,8 @@ has to touch the board for it to be true.
 **Difficulty:** 3 points.
 
 **Tests:** `slack-agents/engine/features/us-126-bridge-crew-update.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-046.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-046.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/bridge-crew-update.test.js`
 (jest) — written tests-first; RED until
 `slack-agents/utils/bridgeCrew.js` lands. The contract it
@@ -40,7 +42,7 @@ board and must never receive crew updates. Doing this by
 hand in a cron body is how it gets skipped or misaddressed;
 this story makes it a tested module the driver and any crew
 agent call. The staging app and its API contract already
-exist (`/home/ubuntu/bridge-staging/API.md` on the server);
+exist (`<server-home>/bridge-staging/API.md` on the server);
 the missing piece is the framework-side client and its
 tests.
 
@@ -66,3 +68,10 @@ tests.
    it sends `mission_status` or `decision_add` respectively,
    in addition to the `log` entry, and each is verified in
    state the same way.
+
+## Tracking
+
+- GitHub: `stories/US-FW-046-bridge-crew-update-contract.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

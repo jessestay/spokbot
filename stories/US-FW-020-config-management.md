@@ -9,7 +9,9 @@ experimental runtime path by accident.
 
 **Difficulty:** 2 points.
 
-**Tests:** `tests/config.test.js` and `tests/hatchetConfig.test.js` (jest, slack-agents root suites).
+**Tests:** `slack-agents/tests/config.test.js` and `slack-agents/tests/hatchetConfig.test.js` (jest, slack-agents root suites).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-020.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-020.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). Two config surfaces:
 the Spokbot config (the agent roster, per-agent required fields, and
@@ -29,3 +31,10 @@ assertions; no suite was rewritten.
    config is read, Then ENABLED is false and CRON is the 30-minute
    default; given any value other than `1`, Then ENABLED stays
    false; given a CRON override, Then it is honored.
+
+## Tracking
+
+- GitHub: `stories/US-FW-020-config-management.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

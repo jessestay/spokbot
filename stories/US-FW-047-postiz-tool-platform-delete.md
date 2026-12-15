@@ -12,6 +12,8 @@ disagree about what is live.
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-127-postiz-platform-delete.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-047.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-047.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/postiz-tool-delete.test.js`
 (jest) — written tests-first; RED until
 `slack-agents/utils/postizTool.js` lands. The unit contract
@@ -83,3 +85,10 @@ follows in the same tool and are out of scope here.
 6. Given a Postiz post ID that does not resolve to a
    published platform post, When delete is called, Then the
    tool fails with the reason and deletes nothing anywhere.
+
+## Tracking
+
+- GitHub: `stories/US-FW-047-postiz-tool-platform-delete.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

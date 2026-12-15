@@ -155,6 +155,7 @@ Respond as the Head of HR and skill creator. Apply the meta-skill rules: propose
   // Do NOT post directly. Return the response for the poller to validate and post.
   return {
     completed: true,
+    toolResults,
     response: `[from: HR → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: AGENT.primaryChannel,

@@ -5,6 +5,8 @@
 **Difficulty:** 3 points.
 
 **Tests:** `slack-agents/engine/features/us-152-thrown-delegation-failure.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-072.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-072.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/directive-thrown-failure.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 finalize gate and the execPM catch alignment land. The contract the
@@ -49,3 +51,10 @@ is defect 2 only.
 5. Given an explicit roadblock result, When finalizeDelegation runs, Then it is not recorded as a thrown-failure retry (existing roadblock handling is unchanged).
 6. Given execPM's generation layer throws, When its delegation handler catches the error, Then the returned result is the shared delegationFailure contract: completed false, ok false, and response null — containing no retry promise.
 7. Given a normal completed result with a real body and evidence, When finalizeDelegation runs, Then it still finalizes and posts (no false rejections).
+
+## Tracking
+
+- GitHub: `stories/US-FW-072-thrown-delegation-failure-is-a-failure.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

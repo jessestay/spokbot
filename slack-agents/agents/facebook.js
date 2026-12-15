@@ -156,6 +156,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   // POLLER IS SOLE POSTER: Do NOT post directly. Return for validation.
   return {
     completed: true,
+    toolResults,
     response: `[from: Facebook Expert → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: channelId || AGENT.primaryChannel,

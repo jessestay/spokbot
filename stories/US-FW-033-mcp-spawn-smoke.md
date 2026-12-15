@@ -50,11 +50,12 @@ timeout). The smoke mirrors both.
    smoke probes it, Then it reports FAIL with the child's stderr as
    evidence — a spawn death is never reported as a pass.
 4. Given a server that starts but never answers within the timeout,
-   Then the smoke reports FAIL with a timeout reason.
+   When the smoke probes it, Then it reports FAIL with a timeout reason.
 5. Given a role-gated server that starts (imports resolve) and then
    refuses the probe's role per its documented rule (macf-finance
    requires the CFO role; the probe carries CEO, exactly as the
-   capability audit does), Then the smoke reports ROLE-REFUSAL as
+   capability audit does), When the smoke probes it, Then it
+   reports ROLE-REFUSAL as
    its own class — the boot is proven, the refusal is the server's
    production-identical behavior, and it is never conflated with a
    dependency failure.
@@ -62,3 +63,10 @@ timeout). The smoke mirrors both.
    it probes exactly the seven §2.4 servers and exits non-zero if
    any of them FAILs (ROLE-REFUSAL does not fail the run; it is
    printed distinctly in the summary).
+
+## Tracking
+
+- GitHub: `stories/US-FW-033-mcp-spawn-smoke.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

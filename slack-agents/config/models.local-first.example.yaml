@@ -22,6 +22,19 @@
 # path for modest hardware (e.g. a 4 GB GTX 980 or a free-tier ARM VM
 # runs 3-8B models — pick model ids that fit your machine).
 #
+# CONTEXT REQUIREMENT (Phase 1 slice 1, Nov 21, 2026): the local legs
+# below serve directive payloads of ~4,500 tokens (agent system prompt
+# + full native tool schema + directive) BEFORE any tool result comes
+# back, and multi-round loops grow from there. Ollama's default context
+# is 4,096 — the Nov 19-20 soak ran at that default and the model never
+# received the full prompt (2,050 of ~4,457 tokens evaluated with tools
+# attached; zero tool calls in 28h). Whatever gateway fronts these
+# legs MUST give the Ollama deployments num_ctx >= 16384 (LiteLLM
+# litellm_params.num_ctx, as in gateway/litellm_config.yaml), and a
+# self-hosted runner must set OLLAMA_CONTEXT_LENGTH >= 16384 (as in
+# docker-compose.yml). Pinned by tests/localContextConfig.test.mjs and
+# tests/localContextLive.test.mjs.
+#
 # Prefix caching: leave it ON in the local engine (llama.cpp slot cache /
 # --cache-reuse, SGLang RadixAttention is on by default, Ollama reuses the
 # loaded context). Agent calls share long persona/system prompts, so
@@ -70,13 +83,32 @@ tiers:
 
 # Global settings (same keys as production models.yaml)
 settings:
-  # How many times to retry a model that returns empty before falling back
-  empty_response_retries: 2
-  # Timeout per model attempt (ms)
+  # How many times to retry a model that returns empty before falling back.
+  # 1 (not production's 2) in this profile: with 900s local legs the
+  # smart chain's worst-case rotation total is (retries+1) x 1,920s —
+  # at 2 retries that is 5,760s, beyond the 5,400s execution envelopes;
+  # at 1 retry it is 3,840s, inside them. The invariant (every envelope
+  # strictly exceeds every profile's worst-case rotation total) is
+  # pinned by engine/tests/budget-invariant.test.js. A leg that has
+  # returned empty twice has given its answer; a third rotation mostly
+  # burned soak time (Nov 19-20) without changing outcomes.
+  empty_response_retries: 1
+  # Timeout per model attempt (ms) — cloud legs
   model_timeout_ms: 60000
-  # Timeout per LOCAL model attempt (ms) — cold loads + CPU prompt
-  # evaluation need a bigger budget than cloud legs
-  local_timeout_ms: 150000
+  # Timeout per LOCAL model attempt (ms) — derived from measured
+  # latency, not guessed. Slice 1 set 600s from the ~4,500-token
+  # directive-payload fixture (15.6 tok/s prompt eval -> ~290s, +70s
+  # cold load, +decode). Slice 2's live battery (Nov 21, 2026) showed
+  # the real agent payload is 8,194 tokens (full persona context +
+  # tool schemas, per the Ollama journal) and prompt eval on the
+  # shared 4-core box runs 10.5-17.5 tok/s — one turn's evaluation
+  # alone costs 470-780s, and the 600s leg timed out live. 900s
+  # covers the worst observed solo turn with headroom. llama3.2:3b
+  # (macf-local) evaluates ~2.3x faster, so the same cap is generous
+  # there. A leg budget is a kill switch, not a target: a directive
+  # whose turns routinely need this long is a payload/speed problem
+  # (Phases 2-3), not a budget to keep inflating.
+  local_timeout_ms: 900000
   # If true, log every model selection and fallback to console.
   # Keep ON during the full-day local-first proof: the routing log is
   # the primary evidence for which tier served which call.

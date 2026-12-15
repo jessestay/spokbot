@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-150-tool-content-injection-guard.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-070.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-070.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/tool-content-guard.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/toolContentGuard.js`
@@ -60,3 +62,10 @@ filtered by this story — they remain the only instructions.
 7. Given each tool result in a multi-tool run, When each result is wrapped, Then each result gets its own delimited block naming its own tool.
 8. Given empty or non-string tool content, When it is wrapped and searched, Then no error is thrown, the wrap is a delimited empty block, and no findings are reported.
 9. Given an object tool result, When it is wrapped, Then its JSON form is preserved inside the delimited block.
+
+## Tracking
+
+- GitHub: `stories/US-FW-070-tool-content-injection-guard.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

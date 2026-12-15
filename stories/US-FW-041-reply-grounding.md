@@ -12,7 +12,34 @@ for what the team says it did.
 
 **Difficulty:** 3 points.
 
-**Tests:** `slack-agents/engine/tests/reply-grounding.test.js`
+**Acceptance criteria:**
+
+1. Given a reply claiming "verified by reading the file back"
+   over a run whose receipts hold webFetch + fileWrite but no
+   fileRead (the battery B shape), When the reply is checked
+   against the receipts, Then the unreceipted claim is flagged
+   with the missing tool family.
+2. Given a reply whose claims match successful receipts (the
+   battery A shape: fileWrite + fileRead behind "wrote the
+   specified line … and verified its contents"), When the reply
+   is checked, Then it posts exactly as the agent wrote it.
+3. Given a run that needs the fallback completion line, When the
+   line is built, Then it is built only from successful receipts
+   (tool + artifact refs) and claims nothing else; Given a run
+   with no successful receipts, Then the line says so.
+4. Given finalize with an injected regenerator that returns a
+   grounded rewrite, When finalize runs, Then the rewrite is
+   posted; Given a regenerator that returns still-ungrounded
+   text or throws, Then the factual fallback line is posted
+   instead and the directive still completes.
+5. Given `MACF_REPLY_GROUNDING=off`, When a reply is finalized,
+   Then the pre-grounding behavior is restored exactly.
+
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-041.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-041.test-harness.mjs`.
+
+`slack-agents/engine/tests/reply-grounding.test.js`
 (jest) — pins the contract for
 `slack-agents/utils/replyGrounding.js` and its hook in
 `engine/directiveFinalize.js` (`finalizeDelegation`):
@@ -56,3 +83,12 @@ dependency — every failure path lands on the deterministic
 fallback line. Scope: the poller's finalize post path (the
 path the staging battery exercises); the engine workflow's
 visible-reply mirror is a noted follow-up.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/directive-reply-grounding-numbers.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-041-reply-grounding.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

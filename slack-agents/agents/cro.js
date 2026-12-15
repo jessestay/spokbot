@@ -177,6 +177,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   // Do NOT post directly. Return the response for the poller to validate and post.
   return {
     completed: true,
+    toolResults,
     response: `[from: CRO → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: AGENT.primaryChannel,

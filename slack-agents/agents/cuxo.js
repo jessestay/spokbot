@@ -144,6 +144,7 @@ When giving visual specs, use format: Element | Color (#hex) | Size | Spacing | 
   // Do NOT post directly. Return the response for the poller to validate and post.
   return {
     completed: true,
+    toolResults,
     response: `[from: CUXO → ${fromAgent}] ${stripDelegations(response)}`,
     threadTs: threadTs,
     channel: AGENT.primaryChannel,

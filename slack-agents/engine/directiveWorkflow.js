@@ -85,7 +85,11 @@ function createStepExecutor({ getAgent, checkpointStore, timeoutMs = DIRECTIVE_S
     const runId = directiveRunId(input.channel, input.ts);
     let timer = null;
     try {
-      return await runWithRunContext({ runId, checkpointStore }, () => Promise.race([
+      // US-168 / US-FW-088: the workflow path classifies the directive
+      // the same way the inline path does (lazy require — this module
+      // is required BY directivePoll, which owns directiveFinalize).
+      const { requiresActionEvidence } = require('./directiveFinalize');
+      return await runWithRunContext({ runId, checkpointStore, evidenceRequired: requiresActionEvidence(input.text) }, () => Promise.race([
         agent.handleDelegation(input.text, new Set(), input.channel, input.ts),
         new Promise((_, reject) => {
           timer = setTimeout(

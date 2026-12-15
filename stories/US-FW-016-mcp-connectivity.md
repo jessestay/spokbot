@@ -32,3 +32,10 @@ assertions; no suite was rewritten.
 3. Given the google-workspace server, When its setup is checked,
    Then the proxied binary exists and is executable and the stored
    credentials carry secure file permissions.
+
+## Tracking
+
+- GitHub: `stories/US-FW-016-mcp-connectivity.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

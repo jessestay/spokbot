@@ -11,7 +11,11 @@
 4. Given a coordinating parent with no banked sub-work, When it calls its generation, Then it does not pass `synthesisOnly` (ordinary tool-enabled generation is unchanged).
 5. Given a `generateWithTools` call without `synthesisOnly`, When the model attempts a tool call, Then tools execute exactly as before — no behavior change for ordinary runs.
 
-**Tests:** `slack-agents/engine/features/us-180-synthesis-only-parent.feature` (BDD) and `slack-agents/engine/tests/synthesis-only-gwt.test.js` + `synthesis-only-execpm.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-100.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-100.test-harness.mjs`.
+
+`slack-agents/engine/features/us-180-synthesis-only-parent.feature` (BDD) and `slack-agents/engine/tests/synthesis-only-gwt.test.js` + `synthesis-only-execpm.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
 
 - `utils/anthropic.js` `generateWithTools` accepts a `synthesisOnly` option: when true, no tools are attached/offered to the model and any tool call the model attempts is not executed; the run's tool results stay empty.
 - `agents/execPM.js` passes `synthesisOnly: true` to its generation exactly when its US-176 counted pre-generation sub-work (`orchestrationEvidenceCount`) is positive.
@@ -23,3 +27,12 @@
 - The masking is structural, not incidental: `decideTextOnlyAnswer` checks the parent's own successful tool work BEFORE `orchestration_work`, so the moment the parent re-executes, its own receipts legitimately satisfy the generation gate and finalize (`execPM evidence basis: tool-receipts`, line 1656833), and neither US-176's gate basis nor US-179's `sub-result-work` finalize basis can ever be live-judged. The grep count for "allowed as orchestration_work" in the whole poller log remains 1 (the US-178 probe, where the parent's own attempt happened to fail).
 
 Scope guard: this story changes only the parent's generation shape when sub-work is already banked (tool suppression for that one generation) and execPM's passing of the flag. It does not change the US-176 counter, the US-177 sub-result shape or synthesis instruction, the gate's decision order, finalize, postconditions, retry caps, or any sub-agent's own tool access — and it does not re-post R-CEO-2 or launch another probe. A fresh judging probe follows only after this fix verifies green in staging.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/synthesis-only-execpm.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-100-synthesis-only-parent-generation.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

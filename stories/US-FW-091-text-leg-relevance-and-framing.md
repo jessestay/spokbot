@@ -15,7 +15,11 @@
 8. Given a completed text-only leg with NO task text of its own, When the leg is judged with only the package task text supplied, Then the text-leg relevance rule makes no judgement — the pre-existing usability rules apply exactly as before (this preserves the US-FW-089 on-target research and messaging shapes, whose fixtures carry no per-leg task text).
 9. Given a sub-result judged without any task text supplied at all, When the text-leg relevance rule is evaluated, Then it makes no judgement — the pre-existing usability rules apply exactly as before.
 
-**Tests:** `slack-agents/engine/features/us-171-text-leg-relevance.feature` (BDD) and `slack-agents/engine/tests/package-text-leg-relevance.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-091.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-091.test-harness.mjs`.
+
+`slack-agents/engine/features/us-171-text-leg-relevance.feature` (BDD) and `slack-agents/engine/tests/package-text-leg-relevance.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands in `utils/teamPackageAssembly.js`. The contract the tests pin:
 
 - The text-leg relevance rule lives in `isUsableSubResult` alongside the US-FW-089 / US-FW-090 task-scoped rules, and fires only when ALL of these hold: a package task text is supplied (the existing gate for the task-scoped family), the leg carries no judged artifact content (the US-FW-090 `judgedContent` precedence — write-time content, else read-back — yields nothing), and the leg carries its OWN task text (`taskText` on the sub-result, as the echo rule already consumes). Subject terms are extracted from the leg's own task text only — never from the package task text — which is what keeps criterion 8's shapes unjudged.
 - Judged prose is the leg's normalized text with framing sentences removed. A framing sentence is one that claims the accompanying prose is, or that the deliverable has been, delivered: it matches a deliverable-claim pattern (for example "here is the (initial) draft…", "the … draft … has been provided / written / prepared", "the draft text … has been provided", "this is the … one-pager / draft") and carries no other substantive content of its own. Sentence splitting reuses the assembly module's existing sentence splitter.
@@ -30,3 +34,10 @@
 Root mechanism: every relevance judgement in `utils/teamPackageAssembly.js` (US-FW-089 placeholder, US-FW-090 draft relevance) is scoped to artifact content or fetched sources; a leg that returns only prose is judged solely by the narration / planned-action proportion rules, which none of these three shapes trip. This story extends the relevance judgement to that prose — it does NOT stretch US-FW-090's criteria, whose artifact scope stays exactly as written.
 
 Scope guard: this story covers only the assembly layer's text-leg relevance judgement in `utils/teamPackageAssembly.js`. It does not change the US-FW-089 / US-FW-090 artifact rules, the narration or plan-bookend rules, the gap format, the retry caps, or any agent's generation behavior, and it does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-091-text-leg-relevance-and-framing.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

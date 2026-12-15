@@ -35,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const { logEngineGap } = require('./engineGap');
 const { suggestCollaboration } = require('./collaboration');
+const { tryClaim, completeClaim, releaseClaim } = require('./directiveClaims');
 
 const VERIFY_PATH = path.join(__dirname, '.directive-verify-state.json');
 const AGENT_HEALTH_PATH = path.join(__dirname, '.agent-health.json');
@@ -42,9 +43,11 @@ const AGENT_HEALTH_PATH = path.join(__dirname, '.agent-health.json');
 // ─── Agent resolution (injected) ─────────────────────────────────────
 let _getAgent = null;
 let _agentIds = [];
-function init({ getAgent, agentIds } = {}) {
+let _regenerateReply = null;
+function init({ getAgent, agentIds, regenerateReply } = {}) {
   if (typeof getAgent === 'function') _getAgent = getAgent;
   if (Array.isArray(agentIds)) _agentIds = agentIds.slice();
+  if (typeof regenerateReply === 'function') _regenerateReply = regenerateReply;
 }
 function resolveAgent(agentId) {
   if (!_getAgent) throw new Error('directiveFinalize.init({ getAgent, agentIds }) was never called');
@@ -251,6 +254,31 @@ const MAX_PENDING_RETRY = 50;
 // cooldown, up to MAX_REQUEUES times (~4h of coverage), then stay dead.
 const REQUEUE_COOLDOWN_MS = 30 * 60 * 1000;
 const MAX_REQUEUES = 8;
+// DEAD-LETTER CAP (Phase 1 slice 2, Nov 21, 2026): the soak's v2
+// directive burned 16+ executions over 28 hours — 3 failures per
+// cycle, then up to MAX_REQUEUES resurrections with a fresh budget
+// each (up to 27 executions) — and died silently. The per-cycle
+// machinery (US-117: dead-letter after 3 consecutive failures,
+// auto-requeue after cooldown) stays exactly as pinned by its tests;
+// what the cap adds is a LIFETIME bound counted across every cycle:
+// the attempt counter rides through the retry queue and every
+// resurrection, and at MAX_DIRECTIVE_ATTEMPTS failed executions the
+// death is FINAL — no requeueAt is stamped, the drain never
+// resurrects it, and a visible failure notice is posted in the
+// originating channel (postDeadLetterNotice). Six = one full US-117
+// cycle (initial attempt + 3 queued retries = 4 executions,
+// dead-letter, resurrection) plus two further failed executions in
+// the second life. A transient-cause death (model down, gateway
+// restart — the outage case US-117 exists for) is cured by the
+// resurrection itself: the resurrected attempt runs at least one
+// 30-minute cooldown later, in a new window. If it and its first
+// retry still fail, the cause is not that transient and the failure
+// is structural — a human re-scopes. Each attempt can hold the box's
+// only inference slot for up to an hour at local budgets, so six
+// also bounds one directive's worst-case slot cost.
+// Legacy entries (no `final` flag, created before this cap) keep the
+// AUTO-REQUEUE semantics above; the cap governs new failures.
+const MAX_DIRECTIVE_ATTEMPTS = 6;
 function queueRetry(state, item, strategyNoteText) {
   const key = `${item.channel}:${item.m.ts}`;
   if (!Array.isArray(state._pendingRetry)) state._pendingRetry = [];
@@ -263,6 +291,7 @@ function queueRetry(state, item, strategyNoteText) {
       agentId: item.agentId,
       text: ((item.text || '') + (strategyNoteText || '')).slice(0, 4000),
       requeues: item.requeues || 0,
+      attempts: item.attempts || 0,
     });
     if (state._pendingRetry.length > MAX_PENDING_RETRY) {
       state._pendingRetry = state._pendingRetry.slice(-MAX_PENDING_RETRY);
@@ -274,6 +303,11 @@ function queueRetry(state, item, strategyNoteText) {
     // the failed one verbatim.
     existing.text = (existing.text + strategyNoteText).slice(0, 4000);
   }
+  // The attempt count only ever moves forward (a stale re-queue from a
+  // parallel path must not reset the cap).
+  if (existing && (item.attempts || 0) > (existing.attempts || 0)) {
+    existing.attempts = item.attempts;
+  }
 }
 function dropPendingRetry(state, channel, ts) {
   if (Array.isArray(state._pendingRetry)) {
@@ -282,13 +316,29 @@ function dropPendingRetry(state, channel, ts) {
 }
 // Drain state._pendingRetry into the delegation queue. client may be null
 // in tests (agent.init is best-effort anyway).
-function drainPendingRetry(state, client, pendingDelegations) {
+// Phase 4 (US-FW-040): the drain CLAIMS each entry before pushing
+// it (engine/directiveClaims.js). The claim is what stops the
+// channel scan later in the same cycle — and any other driver —
+// from executing the same directive a second time (Phase 3's
+// battery A double execution). An entry whose key is already
+// claimed live, or marked completed, is not pushed: its owner
+// (in flight, or done) is responsible for its future — a failure
+// there re-enters through queueRetry as always.
+function drainPendingRetry(state, client, pendingDelegations, { claimer = 'drain' } = {}) {
   if (Array.isArray(state._pendingRetry) && state._pendingRetry.length) {
     console.log(`[directivePoll] draining ${state._pendingRetry.length} retry-queued directive(s)`);
     for (const e of state._pendingRetry) {
       const agent = knownAgentIds().includes(e.agentId) ? resolveAgent(e.agentId) : null;
       if (!agent || typeof agent.handleDelegation !== 'function') {
         console.log(`[directivePoll] retry drop (no agent): ${e.channel}:${e.ts}`);
+        continue;
+      }
+      const claimOutcome = tryClaim(state, {
+        channel: e.channel, ts: e.ts, claimer,
+        item: { agentId: e.agentId, msgTs: e.msgTs, text: e.text, requeues: e.requeues || 0, attempts: e.attempts || 0 },
+      });
+      if (claimOutcome === 'held' || claimOutcome === 'completed') {
+        console.log(`[directivePoll] retry drain: ${e.channel}:${e.ts} already ${claimOutcome} — not pushed`);
         continue;
       }
       if (typeof agent.init === 'function') {
@@ -304,6 +354,7 @@ function drainPendingRetry(state, client, pendingDelegations) {
         agent,
         isRetry: true,
         requeues: e.requeues || 0,
+        attempts: e.attempts || 0,
       });
     }
   }
@@ -339,13 +390,29 @@ function buildReceiptSummary(agentId, msgTs) {
 // Record a terminal-failure attempt. After 3 consecutive failures the
 // directive is dead-lettered (watermark advanced); otherwise it is queued
 // for retry next cycle. Returns true when dead-lettered.
+//
+// DEAD-LETTER CAP (Phase 1 slice 2): the lifetime attempt count
+// (item.attempts, carried through the retry queue and resurrections)
+// decides whether a dead-letter is FINAL. Below the cap the entry is
+// the classic US-117 one (fullText + requeueAt, resurrectable). At
+// MAX_DIRECTIVE_ATTEMPTS the entry is stamped final with NO
+// requeueAt, the drain can never resurrect it, and the caller
+// (finalizeDelegation) posts the visible failure notice.
 function recordRetryFailure(state, item, reason, healthFn, extra) {
   const onHealth = healthFn || updateAgentHealth;
   const { channel, m, text, msgTs, agentId } = item;
+  // Phase 4 (US-FW-040): recording a failure hands the directive's
+  // future to the retry/dead-letter machinery — release the
+  // execution claim here, at the choke point every failure path
+  // (finalize's failWithNotice included) funnels through, so the
+  // owner's next pickup can claim at once.
+  releaseClaim(state, { channel, ts: m.ts });
   const retryKey = `${channel}:${m.ts}`;
   const retries = (state._retries || {})[retryKey] || 0;
-  if (retries >= 3) {
-    console.log(`[directivePoll] ${agentId} directive failed 3x (${reason}) — dead-lettering (advancing watermark)`);
+  const attempts = (item.attempts || 0) + 1;
+  if (retries >= 3 || attempts >= MAX_DIRECTIVE_ATTEMPTS) {
+    const isFinal = attempts >= MAX_DIRECTIVE_ATTEMPTS;
+    console.log(`[directivePoll] ${agentId} directive failed ${attempts}x lifetime (${reason}) — dead-lettering${isFinal ? ' FINAL (no auto-requeue)' : ''} (advancing watermark)`);
     if (!state._deadLetter) state._deadLetter = [];
     const deadLetterEntry = {
       channel, ts: m.ts, agentId,
@@ -354,13 +421,20 @@ function recordRetryFailure(state, item, reason, healthFn, extra) {
       // longer a silent grave. The full text + a cooldown timestamp are
       // stored so drainDeadLetterRequeues() can resurrect the directive on a
       // later cycle without any human re-issue, up to MAX_REQUEUES times.
+      // Phase 1 slice 2: a FINAL entry (lifetime cap reached) deliberately
+      // gets NO requeueAt — its death is terminal (see the cap above).
       fullText: (text || '').slice(0, 4000),
       msgTs,
       requeues: item.requeues || 0,
-      requeueAt: new Date(Date.now() + REQUEUE_COOLDOWN_MS).toISOString(),
+      attempts,
       failedAt: new Date().toISOString(),
       reason,
     };
+    if (isFinal) {
+      deadLetterEntry.final = true;
+    } else {
+      deadLetterEntry.requeueAt = new Date(Date.now() + REQUEUE_COOLDOWN_MS).toISOString();
+    }
     // #807 US-P3.2: a dead-letter carries the postcondition set and the
     // observed failures, so any retry (auto or human) starts from the
     // exact gap — not a 200-char summary of the ask.
@@ -382,7 +456,7 @@ function recordRetryFailure(state, item, reason, healthFn, extra) {
     try {
       logEngineGap(
         'directive_dead_letter',
-        `${agentId} directive dead-lettered after 3 failures (${reason}): ${(text || '').slice(0, 140)}`,
+        `${agentId} directive dead-lettered${isFinal ? ' FINAL' : ''} after ${attempts} lifetime failed attempt(s) (${reason}): ${(text || '').slice(0, 140)}`,
         'directivePoll'
       );
     } catch {}
@@ -412,11 +486,15 @@ function recordRetryFailure(state, item, reason, healthFn, extra) {
   if (salvageText) {
     noteParts.push(`\n\n[PRIOR ATTEMPT'S PARTIAL WORK \u2014 build on this, do not redo it:\n${salvageText.slice(0, 1200)}]`);
   }
-  if (retries >= 2) {
+  // The FINAL ATTEMPT note rides on the last retry the cap allows:
+  // historically keyed to the per-cycle counter (retries >= 2), now
+  // also — and primarily — to the lifetime cap: the attempt being
+  // queued is the final one when attempts + 1 reaches the cap.
+  if (retries >= 2 || attempts >= MAX_DIRECTIVE_ATTEMPTS - 1) {
     noteParts.push('\n\n[FINAL ATTEMPT: narrow the scope \u2014 produce the deliverable from what you already have. A partial verified deliverable beats another full-scope failure.]');
   }
   const note = noteParts.length ? noteParts.join('') : null;
-  queueRetry(state, item, note);
+  queueRetry(state, { ...item, attempts }, note);
   return false;
 }
 
@@ -427,14 +505,16 @@ function recordRetryFailure(state, item, reason, healthFn, extra) {
 // exhausted MAX_REQUEUES stay in _deadLetter permanently (the dead-letter
 // alarm already fired when they first died). Watermark-independent, like
 // _pendingRetry: the directive sits below the watermark by design.
-function drainDeadLetterRequeues(state, client, pendingDelegations, now = Date.now()) {
+// Phase 1 slice 2: entries stamped `final: true` (the dead-letter cap)
+// are NEVER drained — they stay for the park ticket / human re-issue.
+function drainDeadLetterRequeues(state, client, pendingDelegations, now = Date.now(), { claimer = 'drain' } = {}) {
   if (!Array.isArray(state._deadLetter) || !state._deadLetter.length) return 0;
   let drained = 0;
   const remaining = [];
   for (const e of state._deadLetter) {
     const requeues = e.requeues || 0;
     const due = e.requeueAt && Date.parse(e.requeueAt) <= now;
-    if (!due || requeues >= MAX_REQUEUES || !e.fullText) {
+    if (e.final || !due || requeues >= MAX_REQUEUES || !e.fullText) {
       if (due && requeues >= MAX_REQUEUES && !e.finalLogged) {
         console.log(`[directivePoll] permanently dead-lettered after ${requeues} requeues: ${e.channel}:${e.ts} (${e.agentId})`);
         e.finalLogged = true;
@@ -445,6 +525,19 @@ function drainDeadLetterRequeues(state, client, pendingDelegations, now = Date.n
     const agent = knownAgentIds().includes(e.agentId) ? resolveAgent(e.agentId) : null;
     if (!agent || typeof agent.handleDelegation !== 'function') {
       remaining.push(e);
+      continue;
+    }
+    // Phase 4 (US-FW-040): claim before resurrecting, exactly like
+    // the retry drain — a live claim or a completed mark means
+    // another path owns (or finished) this directive; the entry is
+    // consumed either way, since that owner's failure path files
+    // its own fresh retry/dead-letter record.
+    const claimOutcome = tryClaim(state, {
+      channel: e.channel, ts: e.ts, claimer,
+      item: { agentId: e.agentId, msgTs: e.msgTs, text: e.fullText, requeues, attempts: e.attempts || 0 },
+    });
+    if (claimOutcome === 'held' || claimOutcome === 'completed') {
+      console.log(`[directivePoll] dead-letter drain: ${e.channel}:${e.ts} already ${claimOutcome} — not resurrected`);
       continue;
     }
     if (typeof agent.init === 'function') {
@@ -463,6 +556,7 @@ function drainDeadLetterRequeues(state, client, pendingDelegations, now = Date.n
       agent,
       isRetry: true,
       requeues: requeues + 1,
+      attempts: e.attempts || 0,
     });
     drained++;
     console.log(`[directivePoll] auto-requeue ${requeues + 1}/${MAX_REQUEUES} after cooldown: ${e.channel}:${e.ts} (${e.agentId})`);
@@ -498,8 +592,126 @@ function countToolReceiptsSince(agentId, sinceMs) {
   }
 }
 
+
+// US-FW-099 (US-179): one assessment for the finalize evidence gate.
+// A completed sub-result's successful structured tool executions
+// (counted by the US-176 counter, the single definition) are
+// verifiable evidence; sub prose, bare task IDs, and markers are not.
+function assessVerifiableEvidence({ responseText, parentReceiptCount, subResults } = {}) {
+  if (hasVerifiableEvidenceIn(responseText || '')) return { hasVerifiableEvidence: true, basis: 'response-text' };
+  if ((Number(parentReceiptCount) || 0) > 0) return { hasVerifiableEvidence: true, basis: 'tool-receipts' };
+  const subs = Array.isArray(subResults) ? subResults : [];
+  try {
+    const { countSubResultEvidence } = require('../utils/orchestrationEvidence');
+    if (countSubResultEvidence(subs) > 0) return { hasVerifiableEvidence: true, basis: 'sub-result-work' };
+  } catch { /* fail closed to the text checks below */ }
+  for (const sub of subs) {
+    if (sub && sub.result && hasVerifiableEvidenceIn(sub.result.response || '')) {
+      return { hasVerifiableEvidence: true, basis: 'sub-result-text' };
+    }
+  }
+  return { hasVerifiableEvidence: false, basis: null };
+}
+
 function hasEvidenceMarker(result) {
   return !!(result && typeof result.evidence === 'string' && result.evidence.trim().length > 0);
+}
+
+// The run's full receipt list (same window countToolReceiptsSince
+// counts: this agent, at or after the directive's timestamp).
+// Phase 4 (US-FW-041): the reply-grounding check judges the final
+// reply against these. Ledger read errors fail closed to an empty
+// list — no receipts, no tool-work claims may stand.
+function getRunReceipts(agentId, sinceMs) {
+  try {
+    const { readAllReceipts } = require('./receipts');
+    const since = Number(sinceMs) || 0;
+    return readAllReceipts().filter(r =>
+      r && r.agentId === agentId && (Date.parse(r.ts) || 0) >= since);
+  } catch {
+    return [];
+  }
+}
+
+// ─── REPLY GROUNDING (Phase 4, US-FW-041) ────────────────────────
+//
+// Before the validated reply is posted, its action claims are
+// checked against the run's receipts (utils/replyGrounding.js).
+// An unbacked claim ("verified by reading the file back" with no
+// fileRead receipt — battery B) triggers ONE regeneration with
+// the receipts listed in context; a rewrite that is still
+// ungrounded, or a regenerator that fails/times out, lands on
+// the deterministic factual fallback line built from the
+// receipts. The directive still completes — the work is done;
+// only its description was wrong. MACF_REPLY_GROUNDING=off
+// disables the whole step. The regenerator is injectable via
+// init({ regenerateReply }) for tests; the default is one chat()
+// call raced against MACF_REPLY_GROUNDING_REGEN_TIMEOUT_MS
+// (default 120s) so a hung model can never wedge finalization.
+const REPLY_GROUNDING_TIMEOUT_MS = () => {
+  const v = Number(process.env.MACF_REPLY_GROUNDING_REGEN_TIMEOUT_MS);
+  return Number.isFinite(v) && v > 0 ? v : 120000;
+};
+
+async function defaultRegenerateReply({ agentId, directiveText, originalReply, violations, receiptLines }) {
+  const { chat } = require('../utils/anthropic');
+  const systemPrompt = 'You rewrite an agent\'s directive reply so it claims ONLY work backed by its tool receipts. Keep the reply\'s routing header line ([from: X → Y]) if present. Be plain and brief. Never claim an action that has no receipt listed.';
+  const userMessage = [
+    `Directive: ${String(directiveText || '').slice(0, 1000)}`,
+    '',
+    `Original reply (contains claims with no matching receipt: ${violations.map(v => v.family).join(', ')}):`,
+    String(originalReply || '').slice(0, 2000),
+    '',
+    'Tool work actually recorded for this run (receipts):',
+    receiptLines.length ? receiptLines.map(l => `- ${l}`).join('\n') : '- (none)',
+    '',
+    'Rewrite the reply claiming only the recorded work. If the original described results the receipts do support, keep those facts; drop or correct every unbacked action claim.',
+  ].join('\n');
+  const text = await chat({ systemPrompt, userMessage, model: 'smart', maxTokens: 400 });
+  return typeof text === 'string' ? text.trim() : '';
+}
+
+// US-FW-093 / US-173: the final-post choice. When a team package
+// was resolved, the package IS the final reply — including the
+// all-gaps package (no usable leg): re-run 16's guard required a
+// non-empty includedAgentIds, so the worst runs fell back to the
+// coordinator's own prose claiming the work was done. With no
+// package resolved, the reply posts unchanged.
+function chooseFinalPostText({ postText, resolved } = {}) {
+  if (resolved && resolved.usedPackage && typeof resolved.text === 'string') return resolved.text;
+  return postText;
+}
+
+async function groundReplyText({ item, responseText, directiveSinceMs, subResults }) {
+  if (process.env.MACF_REPLY_GROUNDING === 'off') return responseText;
+  const { checkReplyGrounding, buildGroundedFallback, describeReceipts } = require('../utils/replyGrounding');
+  const receipts = getRunReceipts(item.agentId, directiveSinceMs);
+  // Gate 2 #7: the run's sub-delegation record rides along — a reply
+  // may credit another agent ONLY with a completed sub-result here.
+  const groundingOpts = { delegations: Array.isArray(subResults) ? subResults : [], selfAgentId: item.agentId, directiveText: item.text };
+  const first = checkReplyGrounding(responseText, receipts, groundingOpts);
+  if (first.ok) return responseText;
+  console.log(`[directivePoll] ${item.agentId} reply claims unreceipted work (${first.violations.map(v => `${v.family}: "${v.excerpt}"`).join('; ')}) — regenerating grounded`);
+  const receiptLines = describeReceipts(receipts);
+  try {
+    const regen = _regenerateReply || defaultRegenerateReply;
+    const timeoutMs = REPLY_GROUNDING_TIMEOUT_MS();
+    const regenerated = await Promise.race([
+      regen({ agentId: item.agentId, directiveText: item.text, originalReply: responseText, violations: first.violations, receiptLines }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`grounding regeneration timed out after ${timeoutMs}ms`)), timeoutMs)),
+    ]);
+    if (typeof regenerated === 'string' && regenerated.trim()) {
+      const second = checkReplyGrounding(regenerated, receipts, groundingOpts);
+      if (second.ok) {
+        console.log(`[directivePoll] ${item.agentId} grounded regeneration accepted`);
+        return regenerated;
+      }
+      console.log(`[directivePoll] ${item.agentId} regeneration still ungrounded (${second.violations.map(v => v.family).join(', ')}) — falling back to the factual line`);
+    }
+  } catch (e) {
+    console.error(`[directivePoll] ${item.agentId} grounding regeneration failed (${e.message}) — falling back to the factual line`);
+  }
+  return buildGroundedFallback(receipts);
 }
 
 // Sanitize a reply for posting while preserving a leading [from: X → Y]
@@ -515,6 +727,62 @@ function sanitizePostText(raw) {
   return body ? `${header[1]} ${body}` : header[1];
 }
 
+// DEAD-LETTER NOTICE (Phase 1 slice 2): when a directive hits the
+// attempt cap and dead-letters FINAL, post a plain-language failure
+// notice into the originating channel, threaded on the directive
+// itself. The soak's deaths were silent — the entry sat in a state
+// file and an internal gap log while the channel that issued the
+// directive heard nothing for 28 hours. Internal reason codes are
+// mapped to plain language; the code itself never reaches the channel.
+// Best-effort by contract: returns true when posted, false otherwise,
+// and never throws (a failed notice must not break finalization — the
+// dead-letter entry, park ticket, and engine-gap alarm still stand).
+const FAILURE_REASON_TEXT = {
+  no_result: 'the agent produced no usable result',
+  garbled_output: 'the agent\u2019s output was not usable',
+  empty_response: 'the agent returned an empty reply',
+  unexecuted_tool_markup: 'the agent described tool calls instead of running them',
+  missing_artifacts: 'the promised deliverable was not produced',
+  no_evidence_after_3_retries: 'no verifiable evidence of completed work was produced',
+};
+async function postDeadLetterNotice(client, item, reason) {
+  if (!client || !client.chat || typeof client.chat.postMessage !== 'function') return false;
+  const directiveLine = String((item && item.text) || '').split('\n')[0].slice(0, 200);
+  const reasonText = FAILURE_REASON_TEXT[reason] || 'the agent could not complete it';
+  const text = [
+    ':warning: Directive failed \u2014 parked for human review.',
+    `> ${directiveLine}`,
+    `It was attempted ${MAX_DIRECTIVE_ATTEMPTS} times and will not be retried automatically. Final failure: ${reasonText}. It is recorded in the dead-letter store with a park ticket, so a human can re-scope or re-issue it.`,
+  ].join('\n');
+  try {
+    await client.chat.postMessage({
+      channel: item.channel,
+      thread_ts: item.m && item.m.ts,
+      text,
+      unfurl_links: false,
+    });
+    console.log(`[directivePoll] posted dead-letter notice for ${item.channel}:${item.m && item.m.ts} (${item.agentId})`);
+    return true;
+  } catch (e) {
+    console.error(`[directivePoll] dead-letter notice post failed for ${item.channel}:${item.m && item.m.ts}:`, e.message);
+    return false;
+  }
+}
+
+// US-168 / US-FW-088: the action classification the evidence contract
+// in finalizeDelegation enforces, as one exported helper so the
+// execution path (run context -> generateWithTools quality gate)
+// applies the SAME classification when the work is generated — the
+// gate and the judge can never disagree about what an action
+// directive is. R-CEO-2 re-run 12: the finalize layer knew the
+// directive required evidence, but the generation gate never heard
+// it, and the US-136 memory-answer exception finalized every prose
+// attempt as done.
+const ACTION_DIRECTIVE_RE = /publish|send|launch|create|post to|execute/;
+function requiresActionEvidence(text) {
+  return ACTION_DIRECTIVE_RE.test(String(text || '').toLowerCase());
+}
+
 // Validate one delegation result, post the reply, update task/state.
 // Runs serially in original message order. Returns 1 if the directive was
 // resolved (posted or dead-lettered), 0 if it will retry next cycle.
@@ -527,11 +795,28 @@ async function finalizeDelegation(client, state, item, result) {
     ? { salvage: result.salvage }
     : {};
 
+  // Phase 1 slice 2: every failure recording in this function goes
+  // through here, so a FINAL dead-letter (lifetime cap reached) also
+  // posts its visible in-channel notice in the same cycle it dies. A
+  // non-final dead-letter (first US-117 death, still resurrectable)
+  // deliberately gets no notice — it may yet complete on requeue, and
+  // the notice is the "a human must look" signal.
+  const failWithNotice = async (reason, extra) => {
+    // US-FW-040: recordRetryFailure releases the execution claim —
+    // every failure outcome hands the directive's future to the
+    // retry/dead-letter machinery (or, for a final dead-letter,
+    // to a human).
+    if (recordRetryFailure(state, item, reason, undefined, extra)) {
+      const entry = (state._deadLetter || []).find(e => e.channel === item.channel && e.ts === item.m.ts);
+      if (entry && entry.final) await postDeadLetterNotice(client, item, reason);
+    }
+  };
+
   if (!result) {
     console.log(`[directivePoll] ${agentId} produced no result — skipping (will retry next cycle)`);
     // HEALTH: Null result (timeout/error) counts as a failure
     updateAgentHealth(agentId, 'failed');
-    recordRetryFailure(state, item, 'no_result');
+    await failWithNotice('no_result');
     return processed;
   }
 
@@ -557,6 +842,29 @@ async function finalizeDelegation(client, state, item, result) {
   const effectiveResult = stepResult || result || {};
   const responseText = effectiveResult?.response || '';
 
+  // US-FW-072 (US-152): a result that REPORTS failure is a failure,
+  // however it is packaged. execPM's generation-throw catch used to
+  // return { completed:false, response:"…generation failed… will
+  // retry on next tick.", evidence:"LLM failure: …" } — the response
+  // string passed the body gate and the evidence string passed the
+  // evidence gate, so the failure prose was posted as a validated
+  // reply and the claim marked completed, with no retry ever queued
+  // (persona campaign R-CEO-1, scored FAILS 2026-12-02). The
+  // workflow settle path already honors completed/ok === false
+  // (directiveWorkflow.js); the poller shape now does too, judged on
+  // the EFFECTIVE result. An explicit roadblock is exempt: it is a
+  // deliberate capability-escalation signal with its own handling
+  // below, not a generation failure.
+  if (!effectiveResult.roadblock && (effectiveResult.completed === false || effectiveResult.ok === false)) {
+    const reason = (typeof effectiveResult.errorClass === 'string' && FAILURE_REASON_TEXT[effectiveResult.errorClass])
+      ? effectiveResult.errorClass
+      : 'no_result';
+    console.log(`[directivePoll] ${agentId} result reports failure (completed/ok === false, errorClass ${effectiveResult.errorClass || 'none'}) — REJECTED as ${reason}, will retry`);
+    updateAgentHealth(agentId, 'failed');
+    await failWithNotice(reason, retryExtra);
+    return processed;
+  }
+
   // UNEXECUTED TOOL MARKUP REJECTION (#758): A reply that contains the
   // syntax of a tool call instead of a tool execution is not a deliverable.
   // Reject it before evidence or garble heuristics can reinterpret it.
@@ -567,7 +875,7 @@ async function finalizeDelegation(client, state, item, result) {
   if (unexecutedSyntax) {
     console.log(`[directivePoll] ${agentId} returned ${unexecutedSyntax} without executing it — REJECTED, will retry`);
     updateAgentHealth(agentId, 'failed');
-    recordRetryFailure(state, item, 'unexecuted_tool_markup', undefined, retryExtra);
+    await failWithNotice('unexecuted_tool_markup', retryExtra);
     return processed;
   }
 
@@ -578,8 +886,6 @@ async function finalizeDelegation(client, state, item, result) {
   // response discarded completed sub-agent work and left CMO/CUXO at
   // 0 completions.
   const directiveSinceMs = (parseFloat(msgTs) || 0) * 1000;
-  let hasVerifiableEvidence = hasVerifiableEvidenceIn(responseText) ||
-    countToolReceiptsSince(agentId, directiveSinceMs) > 0;
 
   // GARBLED OUTPUT REJECTION (Oct 9, 2026): Reject incoherent LLM output
   // before it creates junk tasks or confuses the delegation chain.
@@ -590,7 +896,7 @@ async function finalizeDelegation(client, state, item, result) {
     // Don't mark as evidence, don't advance watermark — retry next cycle
     // via the _pendingRetry queue (watermark may already have moved past).
     updateAgentHealth(agentId, 'failed');
-    recordRetryFailure(state, item, 'garbled_output', undefined, retryExtra);
+    await failWithNotice('garbled_output', retryExtra);
     return processed;
   }
 
@@ -614,33 +920,28 @@ async function finalizeDelegation(client, state, item, result) {
   if (bodyAfterHeader.length < 20 && !subHasBody) {
     console.log(`[directivePoll] ${agentId} returned an empty/trivial response body (${bodyAfterHeader.length} chars after header) — REJECTED as empty_response, will retry`);
     updateAgentHealth(agentId, 'failed');
-    recordRetryFailure(state, item, 'empty_response', undefined, retryExtra);
+    await failWithNotice('empty_response', retryExtra);
     return processed;
   }
 
-  for (const sub of subResultsForEvidence) {
-    if (!sub.result) continue;
-    // M1.1 (Oct 15, 2026 — live-run finding on the #734 acceptance): a
-    // sub-result's bare taskId is NOT verifiable evidence. Auto-linking
-    // creates a task for nearly every directive, so taskId-as-evidence
-    // let a prose non-deliverable pass the action gate. Sub-evidence
-    // must be checkable text (URL / ID / metrics) like the parent's.
-    if (hasVerifiableEvidenceIn(sub.result.response || '')) {
-      hasVerifiableEvidence = true;
-      break;
-    }
-  }
+  // US-179: structured completed sub-work counts here too (see
+  // assessVerifiableEvidence); M1.1 still holds — a bare sub taskId
+  // or prose alone is never verifiable evidence.
+  const evidenceAssessment = assessVerifiableEvidence({
+    responseText,
+    parentReceiptCount: countToolReceiptsSince(agentId, directiveSinceMs),
+    subResults: subResultsForEvidence,
+  });
+  const hasVerifiableEvidence = evidenceAssessment.hasVerifiableEvidence;
   if (hasVerifiableEvidence) {
-    console.log(`[directivePoll] ${agentId} evidence basis: ` +
-      (hasVerifiableEvidenceIn(responseText) ? 'response-text' :
-        countToolReceiptsSince(agentId, directiveSinceMs) > 0 ? 'tool-receipts' : 'sub-result-text'));
+    console.log(`[directivePoll] ${agentId} evidence basis: ${evidenceAssessment.basis}`);
   }
 
   // ENFORCE EVIDENCE CONTRACT: Agents must return evidence of work done.
   // For action directives (publish, send, launch, create), text replies are
   // NOT sufficient — must show tool execution with IDs/links/counts.
-  const lowerText = text.toLowerCase();
-  const requiresAction = /publish|send|launch|create|post to|execute/.test(lowerText);
+  // (US-168: same classification as requiresActionEvidence — one source.)
+  const requiresAction = requiresActionEvidence(text);
 
   let hasEvidence = hasVerifiableEvidence || !!effectiveResult?.taskId || hasEvidenceMarker(effectiveResult);
 
@@ -679,7 +980,7 @@ async function finalizeDelegation(client, state, item, result) {
       recordPostconditionOutcomes(agentId, msgTs, verification.results);
       if (!allSatisfied) {
         console.log(`[directivePoll] ${agentId} postconditions unmet — NOT marked complete: ${failures.map(f => `${f.type}:${f.path}`).join(', ')}`);
-        recordRetryFailure(state, item, 'missing_artifacts', undefined, { ...retryExtra, postconditions, postconditionFailures: failures });
+        await failWithNotice('missing_artifacts', { ...retryExtra, postconditions, postconditionFailures: failures });
         return processed;
       }
       console.log(`[directivePoll] ${agentId} postconditions verified: ${postconditions.map(p => p.path).join(', ')}`);
@@ -696,11 +997,110 @@ async function finalizeDelegation(client, state, item, result) {
     // the directive (advance watermark) and log for human review. Unresolved
     // directives go into the _pendingRetry queue (not the watermark) because
     // the scan-phase watermark may already have advanced past them.
-    recordRetryFailure(state, item, 'no_evidence_after_3_retries', undefined, retryExtra);
+    await failWithNotice('no_evidence_after_3_retries', retryExtra);
     return processed;
   }
 
   processed++;
+
+  // REPLY GROUNDING (Phase 4, US-FW-041): the reply's action
+  // claims are checked against the run's receipts before posting;
+  // unbacked claims are corrected by one grounded regeneration or
+  // replaced by the factual completion line. A grounding-internal
+  // error must never eat a completed directive's reply — it logs
+  // loudly and posts the original.
+  let postText = result?.response;
+  if (result?.response) {
+    try {
+      postText = await groundReplyText({ item, responseText, directiveSinceMs, subResults: result?.subResults });
+    } catch (e) {
+      console.error(`[directivePoll] ${agentId} reply grounding error (${e.message}) — posting the original reply`);
+      postText = result.response;
+    }
+  }
+
+  // US-FW-081 (US-161): when grounding reduced the reply to the
+  // factual fallback line but the run carries specialist
+  // sub-results, the final reply is ASSEMBLED from those
+  // sub-results instead — one section per usable leg with receipts,
+  // and every failed/missing/unusable leg named as an explicit gap.
+  // (R-CEO-2 re-run 5: decomposition fired, the reply still landed
+  // as the one-line fallback and the CMO gap was never reported.)
+  // US-FW-082 (US-162): on EVERY path — success as well as the
+  // grounding-fallback path — a completed run carrying specialist
+  // sub-results posts the assembled team package as its final reply.
+  if (typeof postText === 'string' && subResultsForEvidence.length) {
+    try {
+      const { resolveFinalReply, normalizeSubResult } = require('../utils/teamPackageAssembly');
+      const normalizedSubs = subResultsForEvidence.map(normalizeSubResult).filter(Boolean);
+      const expectedSteps = [];
+      for (const s of normalizedSubs) {
+        if (s.agentId && !expectedSteps.some(e => e.agentId === s.agentId)) {
+          expectedSteps.push({ agentId: s.agentId, role: s.role || null });
+        }
+      }
+      if (expectedSteps.length) {
+        // US-FW-089 / US-169 wiring: supply the assembly with the run
+        // ledger (already passed below), the directive's task text,
+        // and read-back artifact content for legs whose fileWrite
+        // receipt names a sandbox file — the assembly's echo-write
+        // rule compares that content against the leg's task text.
+        try {
+          const fs = require('fs');
+          const path = require('path');
+          const os = require('os');
+          const sandbox = path.join(os.homedir(), 'workspace', 'agent-sandbox');
+          for (const s of normalizedSubs) {
+            if (s.artifactContent) continue;
+            const wr = (s.receipts || []).find(r => r && r.tool === 'fileWrite'
+              && (r.ok === true || r.status === 'ok')
+              && typeof r.argsSummary === 'string' && r.argsSummary.trim());
+            if (!wr) continue;
+            const rel = wr.argsSummary.trim().split(/\s+/)[0];
+            if (!rel || path.isAbsolute(rel) || rel.includes('..')) continue;
+            try {
+              const full = path.join(sandbox, rel);
+              if (full.startsWith(sandbox) && fs.existsSync(full)) {
+                s.artifactContent = fs.readFileSync(full, 'utf8').slice(0, 20000);
+              }
+            } catch { /* read-back is best-effort; no content = no echo judgement */ }
+          }
+        } catch { /* wiring is best-effort; assembly falls back to prior rules */ }
+        // US-FW-103 / US-183 wiring: supply the assembly-time
+        // existence check for claimed artifact paths, rooted at the
+        // same agent sandbox the read-back above uses. Best-effort:
+        // any error means no existence judgement, never a crash.
+        let artifactExists;
+        try {
+          const fs2 = require('fs');
+          const path2 = require('path');
+          const os2 = require('os');
+          const sandboxRoot = path2.join(os2.homedir(), 'workspace', 'agent-sandbox');
+          artifactExists = (rel) => {
+            if (typeof rel !== 'string' || !rel || path2.isAbsolute(rel) || rel.includes('..')) return false;
+            const full = path2.join(sandboxRoot, rel);
+            return full.startsWith(sandboxRoot) && fs2.existsSync(full);
+          };
+        } catch { /* no checker = no existence judgement */ }
+        const resolved = resolveFinalReply({
+          replyText: postText,
+          deliverable: 'team deliverable',
+          expectedSteps,
+          subResults: normalizedSubs,
+          receipts: getRunReceipts(agentId, directiveSinceMs),
+          taskText: text,
+          artifactExists,
+        });
+        const chosen = chooseFinalPostText({ postText, resolved });
+        if (chosen !== postText) {
+          console.log(`[directivePoll] ${agentId} US-162: final reply is the assembled team package (included: ${resolved.includedAgentIds.join(', ')}; gaps: ${resolved.gaps.map(g => g.agentId).join(', ') || 'none'})`);
+          postText = chosen;
+        }
+      }
+    } catch (e) {
+      console.error(`[directivePoll] ${agentId} US-162 package assembly failed (${e.message}) — posting the grounded reply`);
+    }
+  }
 
   // ROOT-CAUSE FIX: Poller posts the validated response.
   // Agents return content, poller validates, THEN posts.
@@ -714,7 +1114,7 @@ async function finalizeDelegation(client, state, item, result) {
       const channelId = channel;
       const postParams = {
         channel: channelId,
-        text: sanitizePostText(result.response),
+        text: sanitizePostText(postText),
         unfurl_links: false,
       };
       // Reply in thread if threadTs provided
@@ -737,17 +1137,37 @@ async function finalizeDelegation(client, state, item, result) {
           `posted ts ${postedTs || '(none)'} not found in ${result.threadTs ? 'thread' : 'channel'}. ` +
           `Directive NOT marked complete (will retry).`);
         updateAgentHealth(agentId, 'failed');
+        // US-FW-040: the watermark never advanced, so a rescan owns
+        // this directive's future — release the execution claim.
+        releaseClaim(state, { channel, ts: m.ts });
         return processed;
       }
       console.log(`[directivePoll] ✅ Posted validated reply for ${agentId} in ${result.threadTs ? 'thread' : 'channel'} (verified ts ${postedTs})`);
+      // US-FW-055/US-135 record-side wiring: a completed directive that
+      // explicitly teaches a fact ("Remember: …" / "Remember for all
+      // Bots: …") stores it now — own scope, or the shared user-facts
+      // scope — so another Bot's next injection can contain it.
+      // Fail-soft by design: memory never breaks a completed reply.
+      const { recordExplicitTeachSafe } = require('../utils/memoryInjection');
+      const teachResult = await recordExplicitTeachSafe({ agentId, text, source: `directive:${m.ts}` });
+      if (teachResult.stored && teachResult.stored.length) {
+        console.log(`[directivePoll] memory: recorded ${teachResult.stored.length} taught fact(s) from ${agentId}'s completed directive`);
+      }
     } catch (postErr) {
       console.error(`[directivePoll] Failed to post validated reply:`, postErr.message);
       updateAgentHealth(agentId, 'failed');
+      // US-FW-040: same rescan ownership as the verification failure.
+      releaseClaim(state, { channel, ts: m.ts });
       return processed;
     }
   }
 
   if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+  // US-FW-040: success — the claim becomes the terminal completed
+  // mark, so even an interrupted state commit from here can never
+  // cause this directive to execute again (the sweep and the
+  // drains both honor it).
+  completeClaim(state, { channel, ts: m.ts });
 
   // HEALTH: Validated evidence posted = completed delivery
   updateAgentHealth(agentId, 'completed');
@@ -765,14 +1185,42 @@ async function finalizeDelegation(client, state, item, result) {
         updateAgentHealth(subAgentId, 'failed');
         continue;
       }
+      // US-FW-081 (US-161): sub-results post as milestones THREADED
+      // to the originating directive (never top-level), and an
+      // unusable sub-result (empty / narration / schema text) builds
+      // no milestone post at all. The posted ts is recorded in
+      // state._subResultPosts so intake never claims a crew
+      // sub-result as a new directive (the re-run 5 self-trigger).
+      let milestone = null;
+      try {
+        const { buildSubResultPost } = require('../utils/teamPackageAssembly');
+        milestone = buildSubResultPost({
+          originChannel: channel, originTs: m.ts,
+          subResult: { agentId: subAgentId, result: sub.result },
+        });
+      } catch (e) {
+        console.error(`[directivePoll] ${subAgentId} US-161 milestone build failed (${e.message}) — NOT posting`);
+        continue;
+      }
+      if (!milestone) {
+        console.log(`[directivePoll] ${subAgentId} sub-result is not usable (empty/narration) — no milestone post (US-161)`);
+        continue;
+      }
       try {
         const subPostParams = {
-          channel: channel,
-          text: sanitizePostText(sub.result.response),
+          channel: milestone.channel,
+          text: sanitizePostText(milestone.text),
           unfurl_links: false,
+          thread_ts: milestone.threadTs,
         };
-        if (sub.result.threadTs) subPostParams.thread_ts = sub.result.threadTs;
-        await client.chat.postMessage(subPostParams);
+        const subPostRes = await client.chat.postMessage(subPostParams);
+        if (subPostRes && subPostRes.ts) {
+          if (!Array.isArray(state._subResultPosts)) state._subResultPosts = [];
+          state._subResultPosts.push(subPostRes.ts);
+          if (state._subResultPosts.length > 500) state._subResultPosts = state._subResultPosts.slice(-500);
+          // The caller's regular state save persists this record;
+          // the in-memory copy already guards this process.
+        }
         console.log(`[directivePoll] ✅ Posted sub-agent reply for ${subAgentId}`);
         // HEALTH (Oct 6, 2026 — root-cause fix): sub-delegations via relay()
         // are real routed work. Count them as received so completed can never
@@ -791,12 +1239,14 @@ async function finalizeDelegation(client, state, item, result) {
   // updates the agent's Vikunja task with the directive and response.
   // This unifies Slack and Vikunja — staleness becomes impossible
   // because the directive IS the task update.
-  await linkDirectiveToTask(agentId, text, result?.response || result?.evidence).catch(e =>
+  await linkDirectiveToTask(agentId, text, postText || result?.evidence).catch(e =>
     console.error(`[directivePoll] Auto-link failed for ${agentId}:`, e.message));
   // Queue for verification: the outcome will be checked by directiveVerify.js
   // against EXTERNAL systems (not just Slack text). This ensures "on it"
-  // replies aren't mistaken for completed work.
-  queueForVerification(text, agentId, result);
+  // replies aren't mistaken for completed work. US-FW-041: the
+  // queued response is the GROUNDED text that was actually posted,
+  // not the agent's pre-grounding draft.
+  queueForVerification(text, agentId, (result && postText != null) ? { ...result, response: postText } : result);
   // Suggest collaboration: if this directive overlaps with another agent's work,
   // connect them directly so they work like a real team.
   await suggestCollaboration(text, agentId).catch(e =>
@@ -1103,10 +1553,14 @@ module.exports = {
   recordRetryFailure,
   drainParkTickets,
   hasVerifiableEvidenceIn,
+  assessVerifiableEvidence,
   countToolReceiptsSince,
   hasEvidenceMarker,
+  requiresActionEvidence,
   sanitizePostText,
   finalizeDelegation,
+  groundReplyText,
+  chooseFinalPostText,
   postVisibleDirectiveReply,
   postVisibleDirectiveFailure,
   itemFromRecord,
@@ -1115,5 +1569,7 @@ module.exports = {
   MAX_PENDING_RETRY,
   REQUEUE_COOLDOWN_MS,
   MAX_REQUEUES,
+  MAX_DIRECTIVE_ATTEMPTS,
+  postDeadLetterNotice,
   DEFAULT_ADOPT_STALE_MS,
 };

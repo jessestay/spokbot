@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-146-user-model-selection.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-066.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-066.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/user-model-selection.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/userModelSelection.js`
@@ -85,3 +87,10 @@ follows the module, in the same fix loop.
 8. Given any selection, When it is applied, Then the configuration object passed in is not mutated.
 9. Given an applied selection and a refused selection, When the user-facing replies are built, Then the success reply names what changed and the model now in effect, and the refusal reply names the requested model, states that nothing was changed, and lists the models that can be picked.
 10. Given a routing configuration, When the effective selection is described for a tier and for a role, Then the tier description names the tier's current head model, the role description names the role's override when one is set, and the role description names the crew default when no override is set.
+
+## Tracking
+
+- GitHub: `stories/US-FW-066-user-facing-model-selection.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

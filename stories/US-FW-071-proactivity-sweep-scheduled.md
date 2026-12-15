@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-151-proactivity-sweep-scheduled.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-071.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-071.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/proactivity-schedule.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/proactivitySchedule.js`
@@ -65,3 +67,10 @@ entry already exists in the manifest and is out of scope.
 7. Given sweep state showing the sweep already ran on that same Denver day, When due-ness is decided, Then the sweep is not due again that day.
 8. Given sweep state showing the last run on an earlier Denver day, When due-ness is decided for today, Then the sweep is due.
 9. Given the sweep schedule entry, When a deployment timer spec is built, Then it names a timer unit, a daily calendar trigger, and the entry's own command.
+
+## Tracking
+
+- GitHub: `stories/US-FW-071-proactivity-sweep-scheduled.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

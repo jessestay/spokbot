@@ -8,7 +8,9 @@ message that happened to fly past.
 
 **Difficulty:** 2 points.
 
-**Tests:** `tests/tasks.test.js` (jest, slack-agents root suite).
+**Tests:** `slack-agents/tests/tasks.test.js` (jest, slack-agents root suite).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-023.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-023.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). The tasks module's
 classification half: isNoise separates short acks from substantive
@@ -24,3 +26,10 @@ rewritten.
    longer acknowledgement that describes work — Then it is kept.
 2. Given a delegation, When it is tracked, Then the tasks surface
    records it for the board.
+
+## Tracking
+
+- GitHub: `stories/US-FW-023-tasks-surface.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

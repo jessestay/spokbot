@@ -10,7 +10,9 @@ malformed or duplicated message.
 
 **Difficulty:** 5 points.
 
-**Tests:** `tests/ics-adapters.test.js`, `tests/ics-audit.test.js`, `tests/ics-bus.test.js`, `tests/ics-client.test.js`, `tests/ics-digest.test.js`, `tests/ics-mcp.test.js`, `tests/ics-registry.test.js`, and `tests/ics-schema.test.js` (jest, slack-agents root suites).
+**Tests:** `slack-agents/tests/ics-adapters.test.js`, `slack-agents/tests/ics-audit.test.js`, `slack-agents/tests/ics-bus.test.js`, `slack-agents/tests/ics-client.test.js`, `slack-agents/tests/ics-digest.test.js`, `slack-agents/tests/ics-mcp.test.js`, `slack-agents/tests/ics-registry.test.js`, and `slack-agents/tests/ics-schema.test.js` (jest, slack-agents root suites).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-014.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-014.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). ICS is the framework's
 outbound comms bus: schema validation, the bus fan-out, the client
@@ -41,3 +43,10 @@ assertions; no suite was rewritten.
 5. Given queued outcomes, When the digest builds, Then it composes
    one text with every outcome as a short bullet; given an empty
    queue, Then the digest is an empty string, not a message.
+
+## Tracking
+
+- GitHub: `stories/US-FW-014-ics-inter-agent-comms.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

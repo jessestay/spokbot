@@ -459,10 +459,33 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   let response, toolResults = [], toolsUsed = 0, genOk, genErrorClass;
   try {
     const memoryInjection = await buildMemoryInjectionSafe({ agentId: AGENT_ID, query: request });
+    // US-176 / US-FW-096: the sub-work executed BEFORE this
+    // generation (explicit delegations + team decomposition) is
+    // this parent's evidence — count it one way, in one module,
+    // and hand it to the generation gate + checkpoint record.
+    let orchestrationEvidenceCount = 0;
+    try {
+      const { countSubResultEvidence } = require('../utils/orchestrationEvidence');
+      orchestrationEvidenceCount = countSubResultEvidence([...preSubResults, ...teamSubResults]);
+    } catch { /* counter unavailable: generation proceeds with zero, as before */ }
+    // US-177 / US-FW-097: when sub-work already banked real tool
+    // executions, this generation SYNTHESIZES over it — it must not
+    // re-execute the delegated steps (the US-176 probe's parent
+    // re-ran the delegated leg because nothing said otherwise).
+    const synthesisNote = orchestrationEvidenceCount > 0
+      ? '\n\nORCHESTRATION SYNTHESIS: The delegated steps in this request have already been executed by the sub-agent(s) whose results appear above. Do not re-execute those delegated steps. Synthesize and report the work already done, naming who provided each result.'
+      : '';
     ({ response, toolResults, toolsUsed, ok: genOk, errorClass: genErrorClass } = await generateWithTools({
       systemPrompt: AGENT.systemPrompt,
-      context: appendMemoryContext(context + subDelegationContext + teamContext, memoryInjection),
+      context: appendMemoryContext(context + subDelegationContext + teamContext + synthesisNote, memoryInjection),
       memoryRecordCount: memoryInjection && Array.isArray(memoryInjection.records) ? memoryInjection.records.length : 0,
+      orchestrationEvidenceCount,
+      // US-180 / US-FW-100: with banked sub-work this generation is
+      // synthesis-only — no tools attached, so the parent cannot
+      // re-execute the delegated steps (the US-177 note alone did
+      // not stop it). No banked sub-work → flag stays false and
+      // ordinary tool-enabled generation is unchanged.
+      synthesisOnly: orchestrationEvidenceCount > 0,
       maxTokens: 2000,
       agentId: AGENT_ID,
     }));
@@ -492,6 +515,7 @@ async function handleDelegation(messageText, visitedAgents = new Set(), channelI
   // (Previously this posted directly to channelId or primaryChannel, bypassing validation.)
   return {
     completed: true,
+    toolResults,
     response: `[from: Exec PM → ${fromAgent}] ${cleanResponse}`,
     threadTs: threadTs,
     channel: channelId || AGENT.primaryChannel,

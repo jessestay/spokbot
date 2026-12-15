@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-143-memory-inspection.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-063.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-063.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/memory-inspection.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/memoryInspection.js`
@@ -70,3 +72,10 @@ fix loop.
 6. Given a superseded record in a Bot's own scope, When its work log is built, Then that record appears as an entry marked `superseded`.
 7. Given a Bot whose memory store is empty, When a memory inspection and a work log are built, Then both return no records or entries and their text states plainly that nothing is remembered yet, with no invented fact.
 8. Given a missing store or a missing agent id, When a memory inspection is built, Then the call fails with a TypeError instead of returning a silently empty inspection.
+
+## Tracking
+
+- GitHub: `stories/US-FW-063-user-facing-memory-inspection.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

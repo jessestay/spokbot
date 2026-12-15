@@ -12,7 +12,11 @@
 5. Given successful parent tool receipts and no checkable reply reference, When finalization assesses verifiable evidence, Then the existing `tool-receipts` basis is preserved.
 6. Given no parent evidence and a checkable reference only in a sub-result's reply text, When finalization assesses verifiable evidence, Then the existing `sub-result-text` basis is preserved.
 
-**Tests:** `slack-agents/engine/features/us-179-finalize-structured-sub-work.feature` (BDD) and `slack-agents/engine/tests/finalize-structured-sub-work.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-099.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-099.test-harness.mjs`.
+
+`slack-agents/engine/features/us-179-finalize-structured-sub-work.feature` (BDD) and `slack-agents/engine/tests/finalize-structured-sub-work.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands. The contract the tests pin:
 
 - `engine/directiveFinalize.js` exports `assessVerifiableEvidence({ responseText, parentReceiptCount, subResults })`, returning `{ hasVerifiableEvidence, basis }`.
 - Structured sub-work is counted through the existing US-176 counter (`utils/orchestrationEvidence.js` `countSubResultEvidence`) — one definition of sub-work evidence, not a second copy in finalize.
@@ -21,3 +25,10 @@
 **Background:** Gate 3 persona campaign, US-178 probe (posted 2026-12-10, ts 1796891077.132969; scored in the 03:20 driver run). US-178 worked live: the CMO sub-leg banked the real fileWrite (file verified on disk, exact line), the parent's only own attempt failed, and the generation gate logged the first `allowed as orchestration_work` line in the poller log. Finalize then refused to post anyway — "action directive lacks verifiable evidence" — because its evidence check reads only the parent reply text, the parent's own receipts ledger, and sub-result reply TEXT for a URL/ID/metric. It never reads the completed sub-result's structured `toolResults` that US-177 added and US-176 counts. Postconditions verified the named file on every attempt, yet the directive retried, auto-requeued, and dead-lettered final after 6 attempts with a failure notice as the only substantive thread reply.
 
 Scope guard: this story changes only how finalization assesses verifiable evidence. It does not change the generation gate, the US-176 counter, postconditions, reply grounding, tool choice or invented-ID quality, retry caps, checkpoint resume, or package assembly — and it does not re-post R-CEO-2 or launch another probe. A fresh judging probe follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-099-finalize-counts-structured-sub-work.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

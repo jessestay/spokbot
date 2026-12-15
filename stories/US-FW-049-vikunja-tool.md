@@ -11,6 +11,8 @@ server can see.
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-129-vikunja-tool.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-049.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-049.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/vikunja-tool.test.js`
 (jest) — written tests-first; RED until
 `slack-agents/utils/vikunjaTool.js` lands. The unit contract
@@ -88,3 +90,10 @@ and its tests are the wiring, not a build start.
    the live instance and the tool's model, and any mismatch
    is reported — launch does not proceed on an unverified
    sync.
+
+## Tracking
+
+- Vikunja: program-level coverage — task 2105, "Spokbot Gate 4 + promotion call" (Captain's Log project 45) is the execution record of record for this tool-integration story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 2105 (Spokbot Gate 4 + promotion call, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.
+- GitHub: `stories/US-FW-049-vikunja-tool.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.

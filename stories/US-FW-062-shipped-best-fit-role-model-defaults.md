@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-142-shipped-best-fit-role-model-defaults.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-062.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-062.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/shipped-role-defaults.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/shippedRoleModels.js`
@@ -64,3 +66,10 @@ of this filing.
 3. Given a role with a shipped default assignment and an operator override for that role, When the role's effective model is resolved, Then the operator override wins over the shipped default; removing the override restores the shipped default.
 4. Given any dispatched directive, When its run receipt is reviewed, Then the receipt records whether the model used came from the shipped default, an operator override, or the crew-default fallback.
 5. Given the shipped roster, When the video specialist role's assignment is checked, Then the video specialist ships with its own best-fit default assignment, covered by this story without modifying US-FW-058.
+
+## Tracking
+
+- GitHub: `stories/US-FW-062-shipped-best-fit-role-model-defaults.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

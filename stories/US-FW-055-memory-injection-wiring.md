@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-135-memory-injection-wiring.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-055.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-055.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/memory-injection-wiring.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/memoryInjection.js`
@@ -52,3 +54,10 @@ supersession, provenance, and PII redaction are unchanged.
 6. Given a shared candidate recorded by one Bot on task completion, When a different Bot builds its memory injection for the same subject, Then the shared fact appears in that Bot's injection.
 7. Given an extractor that throws, When a completed task's memory is recorded, Then the failure surfaces to the caller instead of being silently swallowed.
 8. Given callers that omit the subject, When a fact is recorded and later injected under the default subject, Then the recorded fact is found by the injection.
+
+## Tracking
+
+- GitHub: `stories/US-FW-055-memory-injection-wiring.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -14,7 +14,11 @@
 7. Given a terminal leg checkpoint (status done, cancelled, or permanently dead), When a retry assesses it, Then the assessment is complete — terminal checkpoints are never re-driven, matching the existing resume guard.
 8. Given the artifact path builder, When it is called for the same role and deliverable twice, Then it returns the same path; and different roles return different paths — one leg's artifact can never be mistaken for another leg's work.
 
-**Tests:** `slack-agents/engine/features/us-182-decomposition-leg-contract.feature` (BDD) and `slack-agents/engine/tests/decomposition-leg-contract.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/decompositionLegContract.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-102.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-102.test-harness.mjs`.
+
+`slack-agents/engine/features/us-182-decomposition-leg-contract.feature` (BDD) and `slack-agents/engine/tests/decomposition-leg-contract.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the implementation lands in `utils/decompositionLegContract.js`. The contract the tests pin:
 
 - `buildLegTaskText(step, { deliverable })` — the leg task text used when the decomposition dispatches a step: the step's own prose ask, plus an explicit instruction to write the leg's full output to `artifactPathForLeg(step, deliverable)` with the file-writing tool and to name that file in the reply.
 - `artifactPathForLeg(step, deliverable)` — deterministic: `slice2/team/<deliverable-slug>-<role>.txt`.
@@ -29,3 +33,10 @@
 - **Gate-rejected legs resume their own rejected conversation.** Sub-leg checkpoint run IDs are deterministic (`${runId}:${agentId}` in `engine/runContext.js`), and the re-run 19 log shows the cmo and cco legs "resuming run … from checkpoint at step 2" on every retry — the checkpoint holds the history that already produced the text-only answer, so each retry replays the same shape into the same rejection. (Cro, which showed no resume line, still failed fresh each time — resume is an aggravator, not the root.) The existing resume guard (`utils/checkpointResumeGuard.js`, US-FW-085) shapes resumes but never says a zero-evidence, assistant-ending checkpoint must not be resumed as-is.
 
 Scope guard: this story covers only the leg contract — the task text the decomposition dispatches, the text the evidence classification is computed on for a leg, and the resume assessment for a leg checkpoint. It does not weaken the #807 / US-168 gate for parent directives or ordinary delegations, does not change package assembly (US-FW-101), and does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-102-decomposition-legs-carry-tool-backed-steps.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

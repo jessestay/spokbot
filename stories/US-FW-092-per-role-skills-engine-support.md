@@ -10,6 +10,8 @@ every role, and never leaks into another role's context.
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-172-role-skills.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-092.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-092.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/role-skills-loader.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the
 implementation lands in `slack-agents/utils/roleSkills.js`. The
@@ -150,3 +152,10 @@ staging — the same staging discipline as US-FW-089…091.
    When the skills context is built, Then only whole skills are
    included, no included skill is truncated, and every skill left
    out is named in the result's `deferred` list.
+
+## Tracking
+
+- GitHub: `stories/US-FW-092-per-role-skills-engine-support.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-133-per-role-llm-configuration.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-053.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-053.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/per-role-llm-resolution.test.js`
 (jest) — to be written tests-first (Nov 20 BDD/TDD rule) before
 any implementation; RED until the planned per-role model
@@ -48,3 +50,10 @@ surface and adds its own story when scheduled.
 4. Given a configuration change to a role's model, When the change is saved, Then it takes effect for that role's subsequent work without editing agent code.
 5. Given an override naming a model that is unavailable or fails to load, When the role starts work, Then it falls back to the global default model and the fallback is recorded where the operator can see it — the directive still completes and the role is never reported as running on the override model.
 6. Given the configuration settings surface, When an operator reviews model assignments, Then the effective model for every role (override or inherited default) is visible in that one place.
+
+## Tracking
+
+- GitHub: `stories/US-FW-053-per-role-llm-configuration.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

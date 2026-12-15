@@ -13,7 +13,11 @@
 6. Given a checkpoint whose only tool results failed (every result has result.ok false, or every receipt has a non-ok status), When the terminal outcome is assessed, Then the assessment is "evidence-free" — failed executions are not evidence of completed work.
 7. Given any checkpoint, When its evidence is assessed, Then the caller's checkpoint object is not mutated.
 
-**Tests:** `slack-agents/engine/features/us-167-terminal-checkpoint-evidence.feature` (BDD) and `slack-agents/engine/tests/checkpoint-terminal-evidence.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned functions land in `slack-agents/utils/checkpointResumeGuard.js`. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-087.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-087.test-harness.mjs`.
+
+`slack-agents/engine/features/us-167-terminal-checkpoint-evidence.feature` (BDD) and `slack-agents/engine/tests/checkpoint-terminal-evidence.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the planned functions land in `slack-agents/utils/checkpointResumeGuard.js`. The contract the tests pin:
 
 - `hasCheckpointEvidence(checkpoint)` — returns true iff the checkpoint's toolResults contain at least one successful execution: an entry with `result.ok === true` (the generateWithTools tool-result shape, the same signal anthropic.js already counts as an ok receipt) or an entry with `status === 'ok'` (the engine receipt shape). Failed-only, empty, missing, or malformed tool results return false. Never mutates the checkpoint.
 - `assessTerminalOutcome(checkpoint)` — returns 'not-terminal' for a non-terminal checkpoint; for a terminal checkpoint returns 'no-outcome' when there is no non-empty recorded response, 'evidence-backed' when there is a recorded response and `hasCheckpointEvidence` is true, and 'evidence-free' when there is a recorded response and no evidence.
@@ -26,3 +30,10 @@
 - Fixtures: the TDD suite builds the re-run 11 shape from the 15:20 scoring entry's exact log facts (terminal done status, non-empty recorded response, zero tool executions) plus the two tool-result shapes the codebase actually stores (generateWithTools `{ tool, result: { ok } }` and engine receipts `{ tool, status }`).
 
 Scope guard: this story covers the evidence assessment and its wiring into the terminal-checkpoint branch only. It does not change the US-165 resume shaping for non-terminal checkpoints, chatTurn's leg rotation, the retry/dead-letter caps, or Fix 5's notice, and it does not re-post R-CEO-2 — re-run 12 follows only after this fix lands and verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-087-terminal-checkpoint-evidence.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

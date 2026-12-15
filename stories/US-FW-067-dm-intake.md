@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-147-dm-intake.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-067.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-067.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/dm-intake.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/dmIntake.js`
@@ -75,3 +77,12 @@ staging exercise follow in the same fix loop.
 7. Given a DM message carrying a header that names no agent in the roster, When the message is routed, Then it is classified as `unknown_target` carrying the named target, so the intake path can leave a durable dead-letter trace.
 8. Given a plain-language DM message with no header, When the message is routed, Then it is classified as natural work for execPM triage.
 9. Given a message from an ordinary channel, When DM routing is asked to classify it, Then it returns null — DM routing never claims channel traffic.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/dm-intake-wiring.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-067-dm-intake.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

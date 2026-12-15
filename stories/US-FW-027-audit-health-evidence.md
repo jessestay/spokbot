@@ -12,6 +12,8 @@ never rendered as a blocker after it has closed.
 
 **Tests:** `engine/tests/capability-baseline.test.js`, `engine/tests/cfo-dashboard.test.js`, `engine/tests/sprintDemo.test.js`, `engine/tests/sprintDemo-honest.test.js`, `engine/tests/standupBlockers.test.js`, `engine/tests/token-health.test.js`, and `engine/tests/toolUsageAuditor.test.js` (jest).
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-027.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-027.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). The F7/F9/F10-adjacent
 evidence layer around US-115/US-116/US-119: the capability
 baseline (the required out-of-the-box server set is covered by
@@ -75,3 +77,10 @@ baseline instead of no grants at all.
    permission and missing-path errors are marked fixable, sandbox
    traversal is an agent error, and an invalid URL is an input
    error.
+
+## Tracking
+
+- GitHub: `stories/US-FW-027-audit-health-evidence.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

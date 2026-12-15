@@ -16,7 +16,11 @@
 9. Given a completed leg whose judged artifact content (write-time content, else read-back) consists ONLY of framing or review-claim sentences ("this is the draft…", "it has been reviewed and is ready for final approval…") with no substantive content remaining after those sentences are set aside, When the leg is judged with a task text supplied, Then it is not usable — a claim that a draft exists and was reviewed is not a draft.
 10. Given a completed leg whose judged artifact content opens with a framing sentence but carries substantive on-subject content after it, When the leg is judged, Then the framing-only rule makes no judgement against it — the pre-existing artifact rules apply exactly as before.
 
-**Tests:** `slack-agents/engine/features/us-173-all-gaps-package-review-claims.feature` (BDD) and `slack-agents/engine/tests/package-assembly-bypass-review.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands. The contract the tests pin:
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-093.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-093.test-harness.mjs`.
+
+`slack-agents/engine/features/us-173-all-gaps-package-review-claims.feature` (BDD) and `slack-agents/engine/tests/package-assembly-bypass-review.test.js` (jest) — written tests-first (Nov 20 BDD/TDD rule); RED until the fix lands. The contract the tests pin:
 
 - The assembly-bypass seam is a planned export `chooseFinalPostText({ postText, resolved })` in `engine/directiveFinalize.js`: it returns the assembled package text whenever `resolved.usedPackage` is true — including when `resolved.includedAgentIds` is empty (the all-gaps package) — and returns `postText` unchanged when no package was resolved. Finalize's US-162 wiring calls it instead of its current `usedPackage && includedAgentIds.length` guard, which is the exact line that discarded the all-gaps package in re-run 16.
 - The review-claim family lives in `utils/replyGrounding.js` inside `checkReplyGrounding`, alongside the delegation-attribution family (Gate 2 #7): past-tense review claims ("has been reviewed", "was reviewed", "reviewed and ready", "reviewed by <Role>") require a completed sub-delegation in `options.delegations`; a named reviewer must match that delegation's agent (roster display names resolve through the same name table the delegation family uses); the author's own receipts and failed/empty sub-results back nothing. Forward-looking "ready for review" is explicitly NOT a claim. An unbacked claim follows the existing enforcement path: one grounded regeneration, else the factual fallback.
@@ -29,3 +33,10 @@
 - **Framing-only artifact content:** the CCO leg's artifact is a single framing/review sentence. US-FW-090's draft-relevance rule counts subject terms in the judged content, and the framing sentence itself carries the task's subject words ("draft", "launch", "one-pager"), so the leg judged usable on the strength of its own claim. US-FW-091 set framing sentences aside for TEXT legs; artifact content never got the same treatment.
 
 Scope guard: this story covers only (a) finalize's package-vs-prose choice, (b) the reply-grounding review family, and (c) the framing-only artifact rule in assembly. It does not change the US-FW-089/090/091 rules' other shapes, the gap format, retry caps, model timeouts (re-run 16's CMO timeouts are the staging-latency item, not this story), or any agent's generation behavior, and it does not re-post R-CEO-2: the next re-run follows only after this fix verifies green in staging.
+
+## Tracking
+
+- GitHub: `stories/US-FW-093-all-gaps-package-and-review-claims.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.
