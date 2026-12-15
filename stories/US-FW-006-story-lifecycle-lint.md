@@ -53,3 +53,10 @@ carry their own warnings/errors.
    `in-progress`: 12 with BDD+TDD, US-115 TDD-only, 10 with
    neither), When the lint runs against it, Then `stale_in_progress`
    is exactly 12 and `by_status` is exactly `{ "in-progress": 23 }`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-006-story-lifecycle-lint.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

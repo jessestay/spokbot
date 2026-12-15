@@ -34,6 +34,8 @@ discovery exactly as today.
    Then per-process discovery is restored (the kill switch).
 
 **Tests:** `slack-agents/engine/tests/mcp-discovery-cache.test.js`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-039.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-039.test-harness.mjs`.
 (jest) — pins the disk-cache contract for
 `slack-agents/utils/mcpTools.js` (`buildMcpToolDefs` /
 `discoverServerTools`): a second process (fresh module
@@ -59,3 +61,10 @@ before any directive work started. The cache lives in the
 resolved state dir (`mcp-discovery/`), one file per server,
 written atomically (tmp + rename); every disk error fails
 soft — the cache is an optimization, never a dependency.
+
+## Tracking
+
+- GitHub: `stories/US-FW-039-mcp-discovery-cache.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-206-approved-purchasing.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-126.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-126.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/approved-purchasing.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/approvedPurchasing.js`
@@ -70,3 +72,10 @@ same fix loop.
 10. Given a receipt whose charged total differs from the delivered total the approved spec produces, When the delivery is verified, Then it is not verified and the differences name the total difference — the difference is reported, never absorbed silently.
 
 **Definition of Success:** Spokbot never buys without an approval, never buys outside the approved items, variants, and quantities or above the approved delivered-total cap, and after every purchase the receipt is checked against the spec and cap with any difference reported by name instead of absorbed.
+
+## Tracking
+
+- GitHub: `stories/US-FW-126-approved-purchasing-execution.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

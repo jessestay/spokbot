@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-197-camera-verification.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-117.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-117.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/camera-verification.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/cameraVerification.js`
@@ -69,3 +71,10 @@ a live camera bridge follows separately.
 8. Given a bridge result showing only that the process is running, or a login attempt that returned an error, When the login is checked, Then it is reported not proven, with a reason.
 
 **Definition of Success:** The crew calls a camera live only on differing frames, enables only cameras the account discovered, names a powerless camera as a human physical step instead of online, and accepts a bridge login only on authenticated proof from the account — all pinned by the tests named above, with no live camera involved yet.
+
+## Tracking
+
+- GitHub: `stories/US-FW-117-camera-system-verification.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

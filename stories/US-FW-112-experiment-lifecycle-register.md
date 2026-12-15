@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-192-experiment-lifecycle.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-112.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-112.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/experiment-lifecycle.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/experimentRegister.js`
@@ -62,3 +64,10 @@ growth workflows follows in the same fix loop.
 6. Given a list of cells with grade dates before, on, and after today, some already graded, When due-for-grading is asked, Then only the ungraded cells whose grade date has arrived are returned.
 
 **Definition of Success:** No growth idea can enter the register without a hypothesis, a sample, a pass bar, a kill bar, and a grade date within 14 days; every result grades mechanically to pass, fail, continue, or escalate against the bars set before the test ran; and the register can always answer what is due for grading today.
+
+## Tracking
+
+- GitHub: `stories/US-FW-112-experiment-lifecycle-register.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

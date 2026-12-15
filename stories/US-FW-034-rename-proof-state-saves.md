@@ -67,3 +67,10 @@ these files at the production `engine/` paths.
    `savePollState` saves, Then the file is created with the saved
    content — including when the path is a dangling symlink, in
    which case the target is created and the link survives.
+
+## Tracking
+
+- GitHub: `stories/US-FW-034-rename-proof-state-saves.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

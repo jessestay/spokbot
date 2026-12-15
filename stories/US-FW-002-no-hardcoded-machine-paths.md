@@ -13,14 +13,14 @@ user's tree.
 **Background:** Step 3 (US-FW-001) introduced `instancePaths` and wired
 four call sites. A follow-up scan found the remaining hardcoded
 machine paths: five separate copies of the state-dir resolution with
-the literal `/home/hatch/workspace/macf/slack-agents/.state` baked in
+the literal `<operator-home>/workspace/macf/slack-agents/.state` baked in
 (`utils/state.js`, `engine/receipts.js`, `utils/checkpointAdapters.js`,
 `utils/circuitBreaker.js`, `engine/artifactLedger.js`,
 `engine/toolUsageAuditor.js`), the tool auditor's per-user sandbox /
 fixable-root literal lists, the desktop-run client literal in
 `utils/agentTools.js` and `hands/servers/desktop/index.js`, the
 tunnel-probe literal in `engine/desktop-probe.js`, the finance dir
-literal in `hands/servers/finance-files/index.js`, `/home/hatch`
+literal in `hands/servers/finance-files/index.js`, `/home/<operator>`
 fallbacks in `engine/check-schedules.js` and
 `engine/mcp-token-refresher.js`, a hardcoded SDK require in
 `hatchet-smoke.js`, hardcoded env/log paths in
@@ -31,8 +31,8 @@ google-workspace connectivity and vikunja-supervision tests.
 
 1. Given the swept files (the 14 code files and 2 test files named in
    the background, plus the kernel-p3 fixture), When they are scanned
-   for per-machine absolute path literals (`/home/hatch`,
-   `/home/ubuntu`, `/home/macf`, `/home/sandbox`, `C:\Users\…`),
+   for per-machine absolute path literals (`/home/<operator>`,
+   `/home/<server-user>`, `/home/<service-user>`, `/home/<sandbox-user>`, `C:\Users\…`),
    Then none remain — in code or in comments that present the literal
    as a current path.
 2. Given the state-dir consumers (`utils/state.js`,
@@ -80,3 +80,10 @@ dependency-free; run `node --test tests/`). Each test names the
 criterion it proves. The hands-server path resolvers live in
 dependency-free `paths.js` modules beside each server so they are
 testable without the MCP SDK installed.
+
+## Tracking
+
+- GitHub: `stories/US-FW-002-no-hardcoded-machine-paths.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

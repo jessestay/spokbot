@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-193-job-application-queue.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-113.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-113.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/job-application-queue.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/jobApplicationQueue.js`
@@ -74,3 +76,10 @@ fix loop.
 6. Given a queue mixing workable and blocked items, When the next batch of a given size is taken, Then it contains that many workable items in queue order, skipping blocked ones, and the blocked items remain in the queue.
 
 **Definition of Success:** The daily sweep records each verified submission exactly once in an append-only ledger a duplicate can never corrupt, every owner-only question reaches the owner verbatim with no invented answer anywhere in the system, and the day's accounting always shows its composition — submitted against target, still queued, and blocked with the questions named — while batch selection works around blocked items without ever dropping them from the counts.
+
+## Tracking
+
+- GitHub: `stories/US-FW-113-job-application-queue-discipline.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

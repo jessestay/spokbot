@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-208-portal-relay.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-128.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-128.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/portal-relay.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/portalRelay.js`
@@ -63,3 +65,10 @@ reading its items follow in the same fix loop.
 7. Given an assertion backed by verified evidence that supports the claim, When the assertion is checked, Then it is allowed.
 
 **Definition of Success:** Spokbot relays portal items only from contents it actually read — an unread item returns `contents_unread`, a summary carries a date only when the contents state one, and no message in the owner's name asserts a fact about a third party unless verified supporting evidence establishes it.
+
+## Tracking
+
+- GitHub: `stories/US-FW-128-case-portal-relay.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

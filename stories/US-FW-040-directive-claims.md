@@ -37,7 +37,11 @@ directive.
    path, Then the drain does not push it a second time, and
    does not push the live-claimed directive at all.
 
-**Tests:** `slack-agents/engine/tests/directive-claims.test.js`
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-040.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-040.test-harness.mjs`.
+
+`slack-agents/engine/tests/directive-claims.test.js`
 (jest) — pins the claim contract for
 `slack-agents/engine/directiveClaims.js` and its wiring in the
 shared drains (`engine/directiveFinalize.js`) and the poller
@@ -84,3 +88,10 @@ directive's future. The engine-side intake scan keeps its own
 intake-record claim system (Phase F stand-down already prevents
 the two drivers from working simultaneously); the shared drains
 are claim-guarded, so both drivers benefit.
+
+## Tracking
+
+- GitHub: `stories/US-FW-040-directive-claims.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

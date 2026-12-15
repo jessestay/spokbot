@@ -10,7 +10,9 @@ exits while its schedules believe it is alive.
 
 **Difficulty:** 5 points.
 
-**Tests:** `engine/tests/workEngine-health.test.js`, `engine/tests/workEngine-picker.behavior.test.js`, `engine/tests/workEngine-strikes.test.js`, `engine/tests/workEngine.roundexhaustion.behavior.test.js`, `tests/workEngine.test.js`, and `tests/engineKeepalive.test.js` (jest).
+**Tests:** `engine/tests/workEngine-health.test.js`, `engine/tests/workEngine-picker.behavior.test.js`, `engine/tests/workEngine-strikes.test.js`, `engine/tests/workEngine.roundexhaustion.behavior.test.js`, `slack-agents/tests/workEngine.test.js`, and `slack-agents/tests/engineKeepalive.test.js` (jest).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-013.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-013.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). These suites cover the
 work engine's internals (distinct from the US-FW-010 durable layer
@@ -42,3 +44,10 @@ no suite was rewritten.
 5. Given the standalone engine running, When its keepalive is
    configured, Then the cycle and keepalive intervals stay ref'd
    so the process cannot exit underneath its own schedules.
+
+## Tracking
+
+- GitHub: `stories/US-FW-013-work-engine-supervision.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

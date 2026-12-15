@@ -13,6 +13,8 @@ every run, not a claim an agent makes in prose.
 
 **Tests:** `engine/tests/kernel-m1-758.test.js`, `engine/tests/kernel-m1-arrowdialects.test.js`, `engine/tests/kernel-m1-leakdialects.test.js`, `engine/tests/kernel-m1-verify.test.js`, `engine/tests/kernel-m2-strict.test.js`, `engine/tests/kernel-m2-workflow.test.js`, `engine/tests/kernel-m3-gate.test.js`, `engine/tests/kernel-m3-loop.test.js`, `engine/tests/kernel-m3-stamp.test.js`, `engine/tests/kernel-m3-verifyid.test.js`, `engine/tests/kernel-m4-healer.test.js`, `engine/tests/kernel-m5-timeout.test.js`, `engine/tests/kernel-breaker.test.js`, `engine/tests/kernel-resilience.test.js`, `engine/tests/kernel-p1-gate.test.js`, `engine/tests/kernel-p2-harness.test.js`, `engine/tests/kernel-p2-mcp.test.js`, `engine/tests/kernel-p2-tools.test.js`, `engine/tests/kernel-p2-wordpress.test.js`, `engine/tests/kernel-p3-content-batch.test.js`, `engine/tests/kernel-p3-content-batch-r4.test.js`, `engine/tests/kernel-p3-content-batch-r5.test.js`, `engine/tests/kernel-p3-postconditions.test.js`, `engine/tests/kernel-p3-signals.test.js`, and `engine/tests/kernel-p4-liveness.test.js` (jest, 25 suites).
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-011.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-011.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). These are the M1–M5 and
 P1–P4 kernel suites plus the breaker/resilience pair — the kernel's
 self-verification layer, built milestone by milestone. M1: header
@@ -60,3 +62,10 @@ story, by subject.)
 6. Given a contracted task on a local route with a text-only answer
    and tools offered, When the P1 quality gate evaluates, Then the
    outcome is no_result, never done.
+
+## Tracking
+
+- GitHub: `stories/US-FW-011-kernel-verification-suites.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

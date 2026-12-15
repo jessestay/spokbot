@@ -12,6 +12,8 @@ instead of throwing it away.
 
 **Tests:** `engine/tests/generateWithTools.behavior.test.js`, `engine/tests/generateWithTools.native.behavior.test.js`, `engine/tests/generateWithTools.roundexhaustion.behavior.test.js`, `engine/tests/generateWithTools.sdk.behavior.test.js`, `engine/tests/generateWithTools.typed.behavior.test.js`, and `engine/tests/agentTools.test.js` (jest).
 
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-012.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-012.test-harness.mjs`.
+
 **Background:** F12 step C (story-linking). The tool loop is where
 Spokbot's verified-work rule is enforced at generation time:
 US-106 covers argument corrections and US-105 the typed-deliverable
@@ -41,3 +43,10 @@ suites' assertions; no suite was rewritten.
 4. Given a contracted (typed) generation, When the model returns
    schema-invalid JSON or persistent prose, Then the attempt fails
    with validationErrors naming the fields, after a repair round.
+
+## Tracking
+
+- GitHub: `stories/US-FW-012-llm-tool-loop.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

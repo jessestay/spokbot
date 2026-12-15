@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-187-email-drafting.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-107.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-107.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/email-drafting.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/emailDrafting.js`
@@ -68,3 +70,10 @@ the same fix loop.
 7. Given a send action with the owner's approval recorded on the action, When the outbound guard runs, Then it is allowed; given a create-draft action, When the guard runs, Then it is always allowed.
 
 **Definition of Success:** Every draft Spokbot produces passes the owner's voice gates — compact money, no em dashes or semicolons, no defensive hedge, addressed to a named recipient — and lands as a draft for the owner's review, while any send attempted without the owner's approval recorded on the action is mechanically refused.
+
+## Tracking
+
+- GitHub: `stories/US-FW-107-email-drafting-voice-gates.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

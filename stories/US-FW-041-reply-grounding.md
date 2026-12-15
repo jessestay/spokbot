@@ -35,7 +35,11 @@ for what the team says it did.
 5. Given `MACF_REPLY_GROUNDING=off`, When a reply is finalized,
    Then the pre-grounding behavior is restored exactly.
 
-**Tests:** `slack-agents/engine/tests/reply-grounding.test.js`
+## Tests
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-041.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-041.test-harness.mjs`.
+
+`slack-agents/engine/tests/reply-grounding.test.js`
 (jest) — pins the contract for
 `slack-agents/utils/replyGrounding.js` and its hook in
 `engine/directiveFinalize.js` (`finalizeDelegation`):
@@ -79,3 +83,12 @@ dependency — every failure path lands on the deterministic
 fallback line. Scope: the poller's finalize post path (the
 path the staging battery exercises); the engine workflow's
 visible-reply mirror is a noted follow-up.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/directive-reply-grounding-numbers.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-041-reply-grounding.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

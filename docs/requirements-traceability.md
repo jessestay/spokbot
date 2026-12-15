@@ -104,3 +104,32 @@ row here were already covered before Dec 11, 2026 (Section B).
   against the engine registry lint from that staging file; they enter
   the live registry through the story writer on the first
   registry-touching run, the same route the US-124…129 entries took.
+
+## Section C — Story-completeness rollout (Dec 15, 2026)
+
+The Dec 15, 2026 rollout (Captain's Log card 2285) reconciled
+this store end to end; the full record is `stories/COVERAGE-MAP.md`.
+What changed for traceability:
+
+- Every framework story (now 137, with US-FW-138 release
+  engineering and US-FW-139 instance upgrade/rollback authored
+  in the rollout) carries a Tracking block and a resolvable
+  Tests citation; story lint is clean over the whole store and
+  acceptance-criteria coverage is 137/137 in Given/When/Then
+  form.
+- The registry fixture gained transformation 5
+  (`tests/fixtures/build-fixture.mjs`): registry entries
+  US-124…US-217 generated from the US-FW-044…US-FW-137 story
+  documents, so the Section A/B registry references are now
+  backed by fixture entries and the linkage lint (US-FW-007)
+  reports 0 unlinked features, 0 unlinked tests, and 0 dangling
+  references across the tree.
+- Per-story criterion-evidence harnesses live in
+  `tests/harness/` (123 files): 82 pass against built behavior,
+  41 are RED by design and name the unbuilt module or artifact
+  they wait on — the parity backlog of Section A chief among
+  them. A RED harness is the traceability record for unbuilt
+  scope; it is never reported as coverage.
+- The instance store (`spokbot-instance-jesse/stories/`, 3
+  stories) was reconciled in the same pass and has its own
+  traceability document in that repo.

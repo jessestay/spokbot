@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-205-standing-watch.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-125.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-125.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/standing-watch.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/standingWatch.js`
@@ -63,3 +65,10 @@ in the same fix loop.
 7. Given a watch plan carrying a purchase or booking action, whether as a single action or in an actions list, When the read-only guard checks it, Then the guard returns false.
 
 **Definition of Success:** Every Spokbot standing watch is silent on a routine check, speaks only when its trigger is met by an observation from the current run, carries that fresh observation as its evidence, and can never return or plan a purchase or booking — the strongest thing a watch does is report a trigger for the owner to decide on.
+
+## Tracking
+
+- GitHub: `stories/US-FW-125-standing-watch-discipline.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

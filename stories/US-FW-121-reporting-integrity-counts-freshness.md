@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-201-reporting-integrity.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-121.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-121.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/reporting-integrity.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/reportingIntegrity.js`
@@ -69,3 +71,10 @@ the crew's digests and packages follows separately.
 6. Given a claim sourced from a previous report that arrives labeled verified, When a report is built, Then the built report labels that claim `unverified` — a prior report is never a live source.
 
 **Definition of Success:** No crew report can carry a bare total — every count shows how many rows existed, how many were excluded as test or internal, and how many were counted — and no claim reads as checked unless its live source was read in that run, with prior-report claims labeled unverified by construction. All pinned by the tests named above, over fake rows and claims.
+
+## Tracking
+
+- GitHub: `stories/US-FW-121-reporting-integrity-counts-freshness.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

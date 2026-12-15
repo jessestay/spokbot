@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-186-email-digest.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-106.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-106.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/email-digest.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/emailDigest.js`
@@ -62,3 +64,10 @@ same fix loop.
 7. Given a complete read, When the digest is built, Then coverage is `full` and the watermark advances; given an incomplete read, When the digest is built, Then coverage is `partial` and the watermark does not advance, so the next run re-covers the window.
 
 **Definition of Success:** The owner receives a twice-daily digest in which every message newer than the last complete read appears exactly once, alert-class messages stand apart from routine items at the top, and the watermark provably never advances past a message no run has fully read — an incomplete read is reported as partial coverage and re-covered on the next run instead of silently dropping mail.
+
+## Tracking
+
+- GitHub: `stories/US-FW-106-email-digest-watermark.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

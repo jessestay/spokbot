@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-188-calendar-sync.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-108.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-108.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/calendar-sync.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/calendarSync.js`
@@ -57,3 +59,10 @@ and writes follow in the same fix loop.
 7. Given a network or 5xx style failure, When the failure is classified, Then it is `transient`; given any other failure, When it is classified, Then it is `unknown`.
 
 **Definition of Success:** A sync plan can be produced for any set of events in which the protected calendar provably receives no creates or updates — every event aimed at it is blocked by id or by name — unchanged events are skipped, changed and new events are planned, and a credential failure is classified as `auth` so it reaches the owner the same day rather than looping in silent retries.
+
+## Tracking
+
+- GitHub: `stories/US-FW-108-calendar-sync-guard.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

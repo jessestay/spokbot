@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-203-artifact-verification.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-123.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-123.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/artifact-verification.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/artifactVerification.js`
@@ -76,3 +78,10 @@ the same fix loop.
 10. Given a plan whose named check step is not a read-only step, When the plan is preflighted, Then the result is not ok and names that assumption as unchecked.
 
 **Definition of Success:** No capability claim in Spokbot is called verified on documentation alone: verification requires evidence from the deployed artifact itself with a matching identity, sibling-project evidence earns at most a hypothesis, and any plan that would spend a scarce resource or the owner's time first passes a preflight proving every load-bearing assumption has a cheap read-only, consumer-side check ordered before its first consuming step.
+
+## Tracking
+
+- GitHub: `stories/US-FW-123-deployed-artifact-verification.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

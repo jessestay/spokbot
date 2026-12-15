@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-200-prediction-register.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-120.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-120.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/prediction-register.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/predictionRegister.js`
@@ -69,3 +71,10 @@ separately.
 7. Given a register holding a prediction past its grade date with no verdict, When overdue ungraded predictions are asked for, Then that prediction is named; a prediction due today but not yet past its date is not named overdue.
 
 **Definition of Success:** Every prediction in the register is dated and falsifiable by construction, due predictions surface on their grade dates, verdicts are recorded once with the deciding outcome, and a watcher can always name the predictions that are overdue and ungraded — so no prediction quietly expires. All pinned by the tests named above, over a fake register.
+
+## Tracking
+
+- GitHub: `stories/US-FW-120-prediction-register-grading.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

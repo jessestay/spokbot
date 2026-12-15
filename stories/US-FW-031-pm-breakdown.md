@@ -8,6 +8,8 @@ acceptance criteria on the board instead of one vague ask.
 **Difficulty:** 3 points.
 
 **Tests:** `slack-agents/engine/tests/pm-breakdown.test.js`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-031.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-031.test-harness.mjs`.
 (jest, 39 tests) — authored in F12 Step D (2026-11-19), closing
 the gap this story recorded at step C; extended in Step 6/7
 (2026-11-19) with the two legs below. The suite pins behavior
@@ -77,3 +79,10 @@ the feature was not rewritten.
    PM processes it, Then it identifies the gaps, posts clarifying
    questions to the CEO, and creates no stories until the CEO
    responds.
+
+## Tracking
+
+- GitHub: `stories/US-FW-031-pm-breakdown.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

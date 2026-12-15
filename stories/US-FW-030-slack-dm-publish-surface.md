@@ -9,7 +9,9 @@ team speaks through fail in known ways, never in surprising ones.
 
 **Difficulty:** 3 points.
 
-**Tests:** `tests/dm.test.js`, `tests/slackToken.test.js`, and `engine/publisher.test.js` (jest; the last is an engine-root suite outside jest's testMatch — a known runner gap the linkage lint keeps visible; US-113 pins the publisher's gate behavior end to end).
+**Tests:** `slack-agents/tests/dm.test.js`, `slack-agents/tests/slackToken.test.js`, and `engine/publisher.test.js` (jest; the last is an engine-root suite outside jest's testMatch — a known runner gap the linkage lint keeps visible; US-113 pins the publisher's gate behavior end to end).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-030.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-030.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). The surface layer
 beneath US-107/US-113: resolveSlackToken (env first, empty env
@@ -28,3 +30,10 @@ assertions; no suite was rewritten.
 2. Given an event, When DM-ness is decided, Then channel_type is
    checked first and the D-prefix second; given a DM open, Then
    the channel is cached for reuse.
+
+## Tracking
+
+- GitHub: `stories/US-FW-030-slack-dm-publish-surface.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

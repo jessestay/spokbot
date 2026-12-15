@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-194-finance-brake.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-114.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-114.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/finance-brake.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/financeBrake.js`
@@ -60,3 +62,10 @@ this module by design.
 5. Given a position state, When a de-risk plan is produced, Then it is data only, ordered cancel resting orders, close the position, verify zero open orders, record the event, and a final verify step, and it names the survivor-order rule that no resting order may survive on a closed contract.
 
 **Definition of Success:** The brake's trigger is a pure function of the high-water mark that anyone can recompute, an evaluation on unreconciled numbers reports a data failure and never fires, and when the brake does fire the output is a complete, ordered, survivor-order-safe de-risk plan as data — decided before it is needed, and executed by nothing in this module.
+
+## Tracking
+
+- GitHub: `stories/US-FW-114-finance-brake-guardrail.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

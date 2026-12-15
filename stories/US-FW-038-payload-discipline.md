@@ -38,6 +38,8 @@ its full schema first via the `loadToolSchema` meta-tool.
    dispatch is never gated by attachment.
 
 **Tests:** `slack-agents/engine/tests/tool-budget.test.js`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-038.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-038.test-harness.mjs`.
 (jest) — pins the shaping contract for
 `slack-agents/utils/toolBudget.js` and its wiring in
 `slack-agents/utils/anthropic.js` (`generateWithTools`): the
@@ -73,3 +75,10 @@ numbers. The fix shapes the ATTACHMENT, never the registry:
 unchanged, role gates and MCP grant checks are unchanged, and
 the #807 quality gate is unchanged (a `loadToolSchema` call is
 harness plumbing and does not count as executed tool work).
+
+## Tracking
+
+- GitHub: `stories/US-FW-038-payload-discipline.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

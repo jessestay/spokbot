@@ -39,3 +39,10 @@ the split layout.
 
 **Tests:** `tests/instancePaths.test.mjs` (node:test, dependency-free;
 run `node --test tests/`). Each test names the criterion it proves.
+
+## Tracking
+
+- GitHub: `stories/US-FW-001-instance-paths.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

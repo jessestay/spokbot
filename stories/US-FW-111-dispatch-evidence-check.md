@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-191-dispatch-evidence.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-111.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-111.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/dispatch-evidence.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/dispatchEvidence.js`
@@ -59,3 +61,10 @@ follows in the same fix loop.
 6. Given check results that include at least one empty reservation, When the check is summarized, Then the summary counts each status and `alarm` is true; given no empty reservations, `alarm` is false.
 
 **Definition of Success:** Every scheduled reservation reconciles to exactly one evidence-based status, a reservation whose time passed with no matching published post reads `empty` and raises the summary alarm the same day with its channel named in the results, and no scheduled post can vanish silently again.
+
+## Tracking
+
+- GitHub: `stories/US-FW-111-dispatch-evidence-check.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

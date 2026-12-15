@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-199-owed-work-ledger.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-119.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-119.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/owed-work-ledger.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/owedWorkLedger.js`
@@ -82,3 +84,10 @@ reporting follows separately.
 7. Given a ledger whose open rows all have live mechanisms and unfinished work, and whose finished rows were delivered and closed, When the ledger is swept, Then the defect list is empty.
 
 **Definition of Success:** No commitment can enter the ledger without a live mechanism behind it, no row can close without evidence the owner saw the result, and a sweep names every promised-without-mechanism, finished-not-delivered, and open-after-completion row — so the Dec 11, 2026 failure, announced work with nothing behind it, cannot recur silently. All pinned by the tests named above, over a fake ledger.
+
+## Tracking
+
+- GitHub: `stories/US-FW-119-owed-work-ledger-sweep.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

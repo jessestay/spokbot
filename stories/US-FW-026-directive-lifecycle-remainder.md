@@ -4,7 +4,7 @@
 the directive lifecycle pinned — exactly one processor owning each
 directive (no split-brain between the poller and the agent path),
 failed directives queued for retry with dedupe and a hard bound,
-MACF contracts parsed from task descriptions without ever throwing,
+Spokbot contracts parsed from task descriptions without ever throwing,
 and Slack posts verified by read-after-write — so that a directive
 is never worked twice, never retried forever, and never reported
 posted when it was not.
@@ -12,6 +12,8 @@ posted when it was not.
 **Difficulty:** 3 points.
 
 **Tests:** `engine/tests/directiveRetryQueue.test.js`, `engine/tests/single-processor.test.js`, `engine/tests/taskContract.test.js`, and `engine/tests/post-verification.test.js` (jest).
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-026.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-026.test-harness.mjs`.
 
 **Background:** F12 step C (story-linking). US-103/104/105 cover
 the lifecycle's core and the durable suites (US-FW-010) its
@@ -44,3 +46,12 @@ derived from the suites' assertions; no suite was rewritten.
    channel, Then it passes only if the posted ts is found; a
    missing ts, a missing readback entry, or an empty readback all
    fail the verification.
+
+Also linked (linkage lint, US-FW-007): `slack-agents/engine/tests/directive-agent-alias-acceptance.test.js`, `slack-agents/engine/tests/directive-channel-coverage.test.js`, `slack-agents/engine/tests/directive-coo-routing.test.js`, `slack-agents/engine/tests/directive-researcher-routing.test.js`, `slack-agents/engine/tests/directive-served-routes.test.js`, `slack-agents/engine/tests/directive-staging-tools.test.js`.
+
+## Tracking
+
+- GitHub: `stories/US-FW-026-directive-lifecycle-remainder.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.

@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-195-payment-warning.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-115.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-115.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/payment-warning.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/paymentWatch.js`
@@ -56,3 +58,10 @@ follows in the same fix loop.
 4. Given alerts and the keys of alerts already surfaced, When the alerts are deduped, Then only the alerts whose kind, source, and detail key was not already seen are returned.
 
 **Definition of Success:** Every failed payment, past-due notice, removed autopay, and suspension risk in the owner's notices becomes a typed alert surfaced on its own the day it is seen — never buried in a routine digest, never repeated once it has been surfaced — while routine receipts and confirmations pass through quietly.
+
+## Tracking
+
+- GitHub: `stories/US-FW-115-payment-failure-early-warning.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

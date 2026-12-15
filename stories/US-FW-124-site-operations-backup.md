@@ -5,6 +5,8 @@
 **Difficulty:** 8 points.
 
 **Tests:** `slack-agents/engine/features/us-204-site-operations.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-124.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-124.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/site-operations.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/siteOperations.js`
@@ -77,3 +79,10 @@ loop.
 12. Given the owner's site is reachable, answers 200, and no page is degraded, When the incident is classified, Then it is `ok`.
 
 **Definition of Success:** Spokbot's daily site traverse reports healthy only for pages that actually loaded with their expected content, names every gap individually, judges backups stale after a day and worthless until a restore test has succeeded, names over-retention backups for a later prune without deleting anything, and classifies a down owner site as `code_red` above all other work.
+
+## Tracking
+
+- GitHub: `stories/US-FW-124-site-operations-backup.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

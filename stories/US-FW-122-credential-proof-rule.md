@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-202-credential-proof.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-122.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-122.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/credential-proof.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/credentialProof.js`
@@ -69,3 +71,10 @@ follow in the same fix loop.
 7. Given a failed proof and a current time at or past the end of the cooldown, When the attempt gate is checked, Then attempts are allowed again.
 
 **Definition of Success:** A credential change in Spokbot is reported done only when the stored value has actually signed in to the real service and the stored hash matches the submitted hash; copy-against-copy checks report `copies_only`, failed sign-ins report `auth_failed`, and retries after a failure wait out a named cooldown instead of spending the account's lockout budget.
+
+## Tracking
+
+- GitHub: `stories/US-FW-122-credential-proof-rule.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

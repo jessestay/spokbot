@@ -5,6 +5,8 @@
 **Difficulty:** 5 points.
 
 **Tests:** `slack-agents/engine/features/us-207-expert-applications.feature`
+
+Rollout harness (Dec 15, 2026): `tests/harness/US-FW-127.test-harness.mjs` — criterion-evidence checks over the suites and modules named in this story; run `node --test tests/harness/US-FW-127.test-harness.mjs`.
 (BDD) and `slack-agents/engine/tests/expert-applications.test.js`
 (jest) — written tests-first (Nov 20 BDD/TDD rule); RED
 until the planned module `slack-agents/utils/expertApplications.js`
@@ -73,3 +75,10 @@ in the browser follows in the same fix loop.
 9. Given an invitation carrying an unrecognized consent kind, When the consent decision is made, Then the decision is `surface` — unknown consents are never clicked by default.
 
 **Definition of Success:** Every expert-network invitation Spokbot sees gets a same-day application plan or a named escalation, screener answers come only from the owner's record with any unanswerable question stopping the application and surfacing verbatim, and only pre-authorized platform consents are clicked — substance restrictions and unknown consents are always surfaced.
+
+## Tracking
+
+- GitHub: `stories/US-FW-127-expert-network-applications.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1978, "P7 - Build the Spokbot capability-parity backlog" (Captain's Log project 45) is the execution record of record for this parity story, under program card 1971; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1978 (P7 - Build the Spokbot capability-parity backlog, project 45), under program card 1971 (Spokbot Gate 3 and persona testing) — program-level coverage; this rollout is card 2285.

@@ -79,3 +79,10 @@ suites pass") remains a separate follow-up.
    is unchanged (12 BDD+TDD, 1 TDD-only, 10 neither) and every list
    field of every story is an array — the fix provably does not
    perturb healthy data.
+
+## Tracking
+
+- GitHub: `stories/US-FW-004-registry-read-path.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot (push state recorded in `stories/COVERAGE-MAP.md`).
+- Tests: the suites cited in the Tests section above.
+- Vikunja: program-level coverage — task 1971, "Spokbot Gate 3 and persona testing" (Captain's Log project 45) is the execution record of record for this story; no per-story Vikunja task exists (verified Dec 15, 2026 — see `stories/COVERAGE-MAP.md`).
+- Captain's Log: card 1971 (Spokbot Gate 3 and persona testing, project 45) — program-level coverage; this rollout is card 2285.
