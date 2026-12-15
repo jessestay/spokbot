@@ -1,0 +1,10 @@
+[Unit]
+Description=Worf proactive security watch — one scan pass (detect + report only)
+After=network.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/worf
+Environment=PYTHONPATH=/home/ubuntu/worf/src
+ExecStart=/usr/bin/python3 -m worfwatch.cli --config /home/ubuntu/worf/config/watch.json

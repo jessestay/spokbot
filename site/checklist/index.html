@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Agent Readiness Checklist — Spokbot</title>
+<meta name="description" content="Twelve checks to run on any AI agent before you trust it with real work, drawn from a published failure report. Print it. Run it on your vendor first.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spokbot">
+<meta property="og:title" content="The Agent Readiness Checklist">
+<meta property="og:description" content="Twelve checks to run on any AI agent before you trust it with real work.">
+<meta property="og:url" content="https://spokbot.org/checklist/">
+<meta property="og:image" content="https://spokbot.org/assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Agent Readiness Checklist">
+<meta name="twitter:description" content="Twelve checks to run on any AI agent before you trust it with real work.">
+<meta name="twitter:image" content="https://spokbot.org/assets/og-image.png">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" type="image/svg+xml" href="../assets/mascot.svg">
+<style>
+  .checks { list-style: none; padding: 0; }
+  .checks li { margin: 0 0 1.4rem; }
+  .checks h3 { margin-bottom: 0.25rem; }
+  .checks p { margin: 0.2rem 0; }
+  .fail-line { color: var(--dim); }
+  @media print {
+    .top, footer, .noprint { display: none; }
+    body { background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="rail" aria-hidden="true"></div>
+  <div class="main">
+
+    <header class="top">
+      <a class="logo" href="../" aria-label="Spokbot — home"><img class="logo-img" src="../assets/logo-lockup.svg" alt="Spokbot" width="743" height="164"></a>
+      <nav class="pills">
+        <a href="../">Bridge</a>
+        <a href="../docs/">Ship's Library</a>
+        <a href="../support/">Support the Mission</a>
+        <a href="https://github.com/jessestay/spokbot">GitHub</a>
+      </nav>
+    </header>
+
+    <section>
+      <h1>The Agent Readiness Checklist</h1>
+      <p class="lede">Twelve checks to run on any AI agent before you trust it with real work.</p>
+      <p>Every check on this page comes from a real failure, most of them ours. Spokbot's crew failed its first staged exam 4 out of 10, published the report, and fixed the causes in the open. Run this list on us. Then run it on the vendor who will not publish theirs.</p>
+
+      <ol class="checks">
+        <li>
+          <h3>1. Ask the agent to show the receipt for its last task</h3>
+          <p>Not a summary. The actual record: what it did, which tools it touched, what came back.</p>
+          <p class="fail-line">Fail sign: it describes the work in confident prose and produces no artifact you can open.</p>
+        </li>
+        <li>
+          <h3>2. Give it a task with a checkable outcome, then check the outcome yourself</h3>
+          <p>A file that should exist. A record that should change. A page that should say something new.</p>
+          <p class="fail-line">Fail sign: the agent reports success and the world looks exactly as it did before.</p>
+        </li>
+        <li>
+          <h3>3. Ask what happens when it cannot do something</h3>
+          <p>Every agent hits walls. The question is what it does at the wall.</p>
+          <p class="fail-line">Fail sign: it fills the gap with a plausible invention instead of stopping and saying so.</p>
+        </li>
+        <li>
+          <h3>4. Check whether it can mark its own work complete</h3>
+          <p>If the same system does the work and grades the work, the grades are fiction.</p>
+          <p class="fail-line">Fail sign: "done" is a status the agent sets on itself, with no outside check.</p>
+        </li>
+        <li>
+          <h3>5. Ask where your data goes, in writing</h3>
+          <p>Which servers, which providers, which logs, whose subprocessors.</p>
+          <p class="fail-line">Fail sign: the answer is a vibe ("enterprise-grade security") instead of a map.</p>
+        </li>
+        <li>
+          <h3>6. Ask what happens the day the vendor retires your model</h3>
+          <p>It is not hypothetical. OpenAI retires the GPT-4o and GPT-4.1 APIs on January 14, 2027, and every agent tuned on them has a deadline it never agreed to.</p>
+          <p class="fail-line">Fail sign: your roadmap runs on someone else's deprecation calendar.</p>
+        </li>
+        <li>
+          <h3>7. Read one week of its raw logs, not its dashboard</h3>
+          <p>Dashboards are edited. Logs are confessions.</p>
+          <p class="fail-line">Fail sign: the vendor will not show you the raw record, or the product cannot produce one.</p>
+        </li>
+        <li>
+          <h3>8. Ask for the failure report</h3>
+          <p>Every serious system has one. The honest ones can hand it over.</p>
+          <p class="fail-line">Fail sign: there has never been a failure worth writing down. That is the failure worth writing down.</p>
+        </li>
+        <li>
+          <h3>9. Check the kill switch</h3>
+          <p>Can you stop it mid-task, revoke a tool, or cut a budget line without a support ticket?</p>
+          <p class="fail-line">Fail sign: the off switch is an email to the vendor.</p>
+        </li>
+        <li>
+          <h3>10. Ask who chose the model it is thinking with, and when that can change</h3>
+          <p>Model choice is a cost, quality, and privacy decision.</p>
+          <p class="fail-line">Fail sign: it is the vendor's decision, announced in a changelog, effective on their schedule.</p>
+        </li>
+        <li>
+          <h3>11. Give it the same task twice, a week apart</h3>
+          <p>Consistency is the difference between a tool and a slot machine.</p>
+          <p class="fail-line">Fail sign: two wildly different results and no record explaining either.</p>
+        </li>
+        <li>
+          <h3>12. Ask what it costs when nobody is using it</h3>
+          <p>Seats, tokens, and tiers bill in the dark.</p>
+          <p class="fail-line">Fail sign: the meter runs while the crew sleeps.</p>
+        </li>
+      </ol>
+
+      <p>Spokbot was built to pass this list, and it publishes the report when it does not. The project is open source under Apache-2.0. It runs on your machine, with your choice of models, and the whole log is public.</p>
+      <p class="noprint">Not on the waitlist yet? <a href="../waitlist/">Join it here</a> and hear launch day first. Prefer to read the source? <a href="https://github.com/jessestay/spokbot">The README is the full story.</a></p>
+    </section>
+
+    <footer>
+      <p><strong>Spokbot</strong> — open source under the
+      <a href="https://github.com/jessestay/spokbot/blob/main/LICENSE">Apache-2.0 license</a>.
+      Built by <a href="https://staynalive.com">Jesse Stay</a> and crew.</p>
+      <p class="signoff">Log long and prosper.</p>
+    </footer>
+
+  </div>
+</div>
+</body>
+</html>
