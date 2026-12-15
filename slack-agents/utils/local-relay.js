@@ -1,6 +1,6 @@
 // utils/local-relay.js — Optional bridge to Claude Desktop / Cowork local tools
 //
-// When Jesse's Claude Desktop (Cowork) is running locally and has the MACF
+// When Jesse's Claude Desktop (Cowork) is running locally and has the Spokbot
 // relay service active, Railway agents can call it for capabilities that only
 // exist on his machine: real web browsing via Chrome MCP, Figma/design access,
 // richer AI context from the desktop subscription, file system access, etc.

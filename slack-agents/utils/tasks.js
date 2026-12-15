@@ -1,6 +1,6 @@
 // utils/tasks.js — Agent-facing Vikunja task helpers
 //
-// The MACF task model:
+// The Spokbot task model:
 //   - Every agent has their own Vikunja account (see SETUP.md Part 5) and can
 //     create tasks, assign them, and be assigned tasks.
 //   - Every delegation dispatched through the relay (utils/delegation.js) is
@@ -83,7 +83,7 @@ async function trackDelegation(fromAgentId, toAgentId, requestText) {
   const title = firstLine.length > 120 ? firstLine.slice(0, 117) + '...' : firstLine;
   return createTask(fromAgentId, {
     title,
-    description: `Delegated ${agentName(fromAgentId)} → ${agentName(toAgentId)} via MACF relay.\n\n${clean}`,
+    description: `Delegated ${agentName(fromAgentId)} → ${agentName(toAgentId)} via Spokbot relay.\n\n${clean}`,
     assignee: toAgentId,
     priority: vikunja.PRIORITY.NORMAL,
   });

@@ -26,7 +26,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// PORTABILITY (Oct 28, 2026): these files live in the MACF root of the VM
+// PORTABILITY (Oct 28, 2026): these files live in the framework root of the VM
 // host. The Oracle server supervises Vikunja via systemd units instead and
 // has neither file, so hardcoding the VM's absolute paths made the suite
 // fail on every other host while testing nothing about that host. Resolve

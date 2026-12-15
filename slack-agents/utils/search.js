@@ -98,7 +98,7 @@ async function browse(url) {
   // 2. Basic fetch fallback (no JS rendering, but works for static content)
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MACF-Agent/1.0)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Spokbot-Agent/1.0)' },
       timeout: 8000,
     });
     if (!res.ok) return null;

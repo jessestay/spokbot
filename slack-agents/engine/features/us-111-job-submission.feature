@@ -1,5 +1,5 @@
 Feature: Team job submission through its own execution seat (US-111)
-  As Jesse (investor/chairman), I want the MACF team to submit job
+  As Jesse (investor/chairman), I want the Spokbot team to submit job
   applications itself through its own browser execution seat, so that
   submissions do not depend on the CEO's personal browser.
   (Vikunja #935; acceptance suite: engine/tests/job-submission-acceptance.test.js)

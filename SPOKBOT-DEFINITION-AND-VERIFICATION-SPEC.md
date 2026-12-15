@@ -1,14 +1,14 @@
-# MACF — Definition, Value, and Verification Spec
+# Spokbot — Definition, Value, and Verification Spec
 
 Written by the CEO (Jarvis Jr.) at Jesse Stay's order, Nov 5, 2026. This document is the
-"advertised" definition of the MACF: what it is supposed to do, why it is worth using,
+"advertised" definition of the Spokbot: what it is supposed to do, why it is worth using,
 and the exact outcomes each function must produce to count as working. The daily CEO
 verification audit is run against this spec. If the system and this document disagree,
 either the system gets fixed or Jesse changes the document — never silently.
 
-## 1. What the MACF is
+## 1. What Spokbot is
 
-MACF is a persistent, 24/7 AI workforce that runs Jesse Stay's business operations the
+Spokbot is a persistent, 24/7 AI workforce that runs Jesse Stay's business operations the
 way a staffed company would. A team of named agents with real roles (CEO, CTO, CMO, CCO,
 CFO, Job Coach, SEO Expert, Lawyer, Exec PM, and others) works around the clock on
 Jesse's own infrastructure, coordinated through Slack and Vikunja, supervised by the CEO,
@@ -16,11 +16,11 @@ with Jesse as investor/chairman who makes only the decisions only he can make.
 
 It is not a chatbot and not a single assistant. Work is assigned as tickets, executed by
 the responsible agent, receipted, and audited against outcomes. The CEO's job is fixing
-the MACF and verifying the team produces outcomes — not producing them himself and
+Spokbot and verifying the team produces outcomes — not producing them himself and
 calling it done (Jesse, Oct 28, 2026).
 
 **Definition of "working" (Jesse's, binding):** a system counts as working only when the
-MACF team itself runs it end to end, on its own machinery and schedules, and the result
+Spokbot team itself runs it end to end, on its own machinery and schedules, and the result
 verifies against the primary source (a portal confirmation, a live URL, a changed page,
 a send reference). A CEO one-off, a build, a deploy, or a completion report is not proof.
 
@@ -74,14 +74,14 @@ Each function lists the outcome that counts. Anything else is activity, not deli
 
 ## 2.5 Platform properties (part of the definition, not extras)
 
-- **LLM-agnostic.** The owner picks the models. MACF routes work across local models
+- **LLM-agnostic.** The owner picks the models. Spokbot routes work across local models
   (LM Studio / Ollama-class), subscription desktop AI apps, OpenRouter, and direct
   provider APIs, budget-first: cheap and simple work defaults to local models, agent
   reasoning defaults to the most capable model the owner has connected. Swapping or
   adding an LLM never changes the team's roles, memory, tools, or receipts — the model
   is a swappable backend, not the product. A zero-API-budget instance still runs on
   local models alone.
-- **Repeats.** MACF's name for its standing loops: scheduled agent routines, per-agent
+- **Repeats.** Spokbot's name for its standing loops: scheduled agent routines, per-agent
   or all-agents, each optionally emulating a named expert persona (a Lou Adler hiring
   lens for job search, a Neil Patel lens for SEO, other expert frameworks wired into
   content roles). Every Repeat runs under a resource governor that yields to direct
@@ -101,31 +101,31 @@ Each function lists the outcome that counts. Anything else is activity, not deli
 ## 3. Value — why use this instead of the alternatives
 
 - **Versus hiring people:** a staffed executive team (CMO, CTO, content lead, finance,
-  recruiter) costs six figures per month and works business hours. The MACF runs 24/7
+  recruiter) costs six figures per month and works business hours. The Spokbot runs 24/7
   on an Oracle Always Free instance — infrastructure cost is $0 — plus model spend.
   It never sleeps, never quits, and its entire context (Jesse's full background,
   finances, preferences, history) is loaded on every task.
 - **Versus a general AI chatbot (ChatGPT, Claude.ai, Gemini):** those answer questions
   and forget. They hold no tickets, run no schedules, submit nothing, verify nothing,
-  and cannot be audited. The MACF is an execution system with receipts: every tool call
+  and cannot be audited. The Spokbot is an execution system with receipts: every tool call
   issues a structured receipt, tasks close only when postconditions verify, and a daily
   outcome audit counts only verified deliveries.
-- **Versus an agency or freelancers:** agencies bill for activity and reports. The MACF
+- **Versus an agency or freelancers:** agencies bill for activity and reports. The Spokbot
   is judged on verified outcomes (portal confirmations, live URLs, changed pages, sent
   deliverables) and its failures are visible in its own audit, in the open, to its
   owner. It also works from Jesse's canonical record, not a brief it skimmed.
 - **Versus DIY agent frameworks (CrewAI, LangGraph, AutoGPT-style builds):** those are
   libraries, not a company. They ship no roles, no approval discipline, no memory of
   the owner, no relay-debt rule, no no-fabrication rule, no watchdog, and no one
-  accountable when a "completed" task turns out not to exist. The MACF's differentiator
+  accountable when a "completed" task turns out not to exist. The Spokbot's differentiator
   is the accountability stack: stories → acceptance criteria → BDD/TDD → receipts →
   outcome audit → CEO verification → chairman decisions.
-- **Versus a human VA:** a VA executes what it is told, one thread at a time. The MACF
+- **Versus a human VA:** a VA executes what it is told, one thread at a time. The Spokbot
   runs parallel workstreams under a Never-Idle ladder, escalates blockers to the CEO,
   and improves its own tooling — while every external action stays behind Jesse's
   approval rules.
 
-**The one-sentence pitch:** MACF is a 24/7 AI executive team that runs a real business
+**The one-sentence pitch:** Spokbot is a 24/7 AI executive team that runs a real business
 on the owner's own infrastructure, is managed like a scrum team, and is only allowed to
 call something done when the outcome verifies at the source.
 

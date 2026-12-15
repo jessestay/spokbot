@@ -1,5 +1,5 @@
 // api/slack/events.js — Vercel serverless handler for Slack HTTP events
-// Handles URL verification and dispatches app_mention events to MACF agents.
+// Handles URL verification and dispatches app_mention events to Spokbot agents.
 'use strict';
 
 const crypto = require('crypto');

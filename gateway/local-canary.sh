@@ -1,5 +1,5 @@
 #!/bin/bash
-# local-canary.sh -- MACF local-tier canary.
+# local-canary.sh -- Spokbot local-tier canary.
 # Probes macf-cheap and macf-local through the gateway and appends one line
 # per group to canary.log: "<ISO-8601 UTC> <group> <OK|FAIL> <latency>s".
 # Installed 2026-10-22 with the desk-first local-tier restructure.

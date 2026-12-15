@@ -1,5 +1,5 @@
 {
-  "_comment": "EXAMPLE grants file (framework). Copy to your instance config/ as grants.json and adjust paths/grants. All secrets are ${ENV_VAR} placeholders resolved from the environment/vault at runtime - never put raw tokens here. MACF Hands Gateway \u2014 per-role MCP server grants (client-side enforcement layer 1). Server-side role tokens are layer 2. Edit = config change, no code deploy needed. Budgets are per task invocation.",
+  "_comment": "EXAMPLE grants file (framework). Copy to your instance config/ as grants.json and adjust paths/grants. All secrets are ${ENV_VAR} placeholders resolved from the environment/vault at runtime - never put raw tokens here. Spokbot Hands Gateway \u2014 per-role MCP server grants (client-side enforcement layer 1). Server-side role tokens are layer 2. Edit = config change, no code deploy needed. Budgets are per task invocation.",
   "defaults": {
     "max_tool_calls": 24,
     "max_tool_latency_ms": 120000,

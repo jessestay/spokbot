@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Server-native nightly MACF snapshot (replaces the VM backup cron's local
+"""Server-native nightly Spokbot snapshot (replaces the VM backup cron's local
 half; the Google Drive upload leg has no connector on the server).
 
 Snapshots, into ~/workspace/macf/backups-server/:

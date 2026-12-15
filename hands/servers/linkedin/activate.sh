@@ -1,5 +1,5 @@
 #!/bin/bash
-# MACF F10 LinkedIn activation — run AFTER a fresh LINKEDIN_ACCESS_TOKEN is in slack-agents/.env.
+# Spokbot F10 LinkedIn activation — run AFTER a fresh LINKEDIN_ACCESS_TOKEN is in slack-agents/.env.
 # 1) sanity: token must return 200 from LinkedIn /v2/userinfo
 # 2) install + start the systemd unit for the patched server (hands/servers/linkedin)
 # 3) flip grants.json linkedin entry to the mcp-remote bridge (backup first)
@@ -27,7 +27,7 @@ s['args'] = ['-y', 'mcp-remote@0.15.2', 'http://127.0.0.1:3421/mcp']
 s['env'] = {}
 s['note'] = ('LinkedIn via mcp-remote bridge to the local vahabcore server (hands/servers/linkedin, systemd macf-linkedin-mcp, port 3421) '
              'using LINKEDIN_ACCESS_TOKEN from slack-agents/.env (read by the service, not grants). Activated after the Nov 11, 2026 token renewal. '
-             'Upstream v2.0.0 crashes on external SSE connects (shared McpServer singleton); MACF patch creates a fresh server per connection (server.js.orig-* backup alongside). '
+             'Upstream v2.0.0 crashes on external SSE connects (shared McpServer singleton); Spokbot patch creates a fresh server per connection (server.js.orig-* backup alongside). '
              'Safe for posts; messaging NOT supported (account risk).')
 json.dump(g, open(p, 'w'), indent=1)
 print('grants flipped; backup:', p + '.bak-' + ts + '-linkedin-activate')

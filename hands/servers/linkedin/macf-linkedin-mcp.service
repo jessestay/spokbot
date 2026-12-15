@@ -1,5 +1,5 @@
 [Unit]
-Description=MACF LinkedIn MCP server (vahabcore, MACF-patched per-connection transport)
+Description=Spokbot LinkedIn MCP server (vahabcore, Spokbot-patched per-connection transport)
 After=network.target
 
 [Service]

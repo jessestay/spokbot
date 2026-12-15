@@ -3,7 +3,7 @@
 
 const { AGENTS, CHANNELS, ALL_CHANNELS, DELEGATION_TARGETS, AGENT_BY_ID, DM_CHANNELS, HUMAN_VOICE } = require('../config');
 
-describe('MACF Config — 8 agents defined', () => {
+describe('Spokbot Config — 8 agents defined', () => {
   const EXPECTED_AGENTS = ['execPM', 'cmo', 'cco', 'jobcoach', 'cuxo', 'cro', 'lawyer', 'cfo'];
 
   test('All 8 agents are present', () => {
@@ -90,7 +90,7 @@ describe('DELEGATION_TARGETS routing', () => {
   });
 });
 
-describe('MACF role system prompts', () => {
+describe('Spokbot role system prompts', () => {
   test('execPM system prompt contains Ryan Holiday reference or ES role', () => {
     expect(AGENTS.execPM.systemPrompt).toMatch(/Executive Secretary|Ryan Holiday|ES/);
   });
@@ -123,7 +123,7 @@ describe('MACF role system prompts', () => {
   });
 });
 
-describe('MACF end-user communication standard', () => {
+describe('Spokbot end-user communication standard', () => {
   test('DM_CHANNELS declares Slack, Muse, and Claude dispatch', () => {
     expect(DM_CHANNELS).toEqual(expect.arrayContaining(['slack', 'muse', 'claude-dispatch']));
   });
@@ -137,7 +137,7 @@ describe('MACF end-user communication standard', () => {
   });
 });
 
-describe('MACF CEO role', () => {
+describe('Spokbot CEO role', () => {
   const { CEO_SUCCESSION, ACTING_CEO_ID, CEO_CHARTER } = require('../config');
 
   test('CEO succession chain is Claude Dispatch -> Jarvis Jr. -> Exec PM', () => {

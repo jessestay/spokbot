@@ -1,7 +1,7 @@
 /**
  * capability-baseline.test.js — Jesse's order, Oct 24, 2026.
  *
- * Every MACF agent — present or future, listed in grants.json or not —
+ * Every Spokbot agent — present or future, listed in grants.json or not —
  * inherits the default capability baseline (the "just works out of the box"
  * toolset, modeled on what Claude Code / Cowork / Dispatch / Meta Muse /
  * Grok ship with). Role grants only ADD. Spend-capable, paid-generation,

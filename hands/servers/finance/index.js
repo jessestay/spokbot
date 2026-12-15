@@ -2,7 +2,7 @@
 // servers/finance/index.js — macf-finance MCP server (pilot)
 //
 // Capability-scoped MCP server: PayPal READ-ONLY tools for the CFO role.
-// Part of the MACF Hands Gateway (~/workspace/macf/hands/ARCHITECTURE.md).
+// Part of the Spokbot Hands Gateway (~/workspace/macf/hands/ARCHITECTURE.md).
 //
 // Access control (fail closed):
 //   MACF_ROLE must be "CFO" and MACF_ROLE_TOKEN must match the CFO entry in

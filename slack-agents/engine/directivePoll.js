@@ -22,13 +22,146 @@ const { logEngineGap } = require('./engineGap');
 const { loadPollState, savePollState, POLL_STATE_PATH } = require('./directiveState');
 const directiveFinalize = require('./directiveFinalize');
 const { parseDelegationHeader } = require('./directiveScan');
+const {
+  classifyNaturalMessage,
+  routeNaturalMessage,
+  buildAckText,
+  naturalDeadLetter,
+  AGENT_DISPLAY_NAMES,
+} = require('../utils/naturalLanguageIntake');
+const {
+  discoverDMChannels,
+  mergeScanChannels,
+  isDMChannelId,
+} = require('../utils/dmIntake');
+const {
+  classifyNaturalIntent,
+  buildConversationalReply,
+  checkNaturalReplyQuality,
+} = require('../utils/naturalReplyQuality');
+const {
+  classifyMemoryInspectionRequest,
+  buildMemoryInspectionReply,
+} = require('../utils/memoryInspection');
+const { getDefaultStore } = require('../utils/memoryInjection');
+const {
+  classifyModelSelectionRequest,
+  handleModelSelectionAsk,
+} = require('../utils/userModelSelection');
+const {
+  isMorningBriefingRequest,
+  buildMorningBriefing,
+  checkBriefingReply,
+  gatherMorningBriefingSources,
+} = require('../utils/morningBriefing');
+
+// US-FW-074 (US-154): a morning-briefing ask is answered
+// deterministically from the crew's known status sources
+// (standup state, Vikunja board, open decisions) — no model
+// generation, so it cannot produce the capability disclaimer /
+// clarification-only reply R-CEO-1 re-run 2 scored. The built
+// briefing is quality-checked before posting; a failed check,
+// failed gather, or failed post falls through to the normal
+// agent path rather than stalling.
+async function tryPostMorningBriefing(client, { channel, ts, text }) {
+  if (!isMorningBriefingRequest(text)) return false;
+  try {
+    const sources = await gatherMorningBriefingSources();
+    const replyText = buildMorningBriefing({ sources });
+    const violations = checkBriefingReply(replyText);
+    if (violations.length) {
+      console.error(`[directivePoll] morning briefing failed its own quality check for ${channel}:${ts}: ${violations.map(v => v.kind).join(', ')} — falling through to agent path`);
+      return false;
+    }
+    await client.chat.postMessage({ channel, thread_ts: ts, text: replyText });
+    console.log(`[directivePoll] morning briefing reply posted on ${channel}:${ts}`);
+    return true;
+  } catch (e) {
+    console.error(`[directivePoll] morning briefing reply failed for ${channel}:${ts}:`, e.message);
+    return false;
+  }
+}
+
+// US-FW-066 (US-146): a model-selection ask (switch a tier or a
+// Bot to a different model, or ask what model is in effect) is
+// answered deterministically from the routing configuration —
+// the config is the source of truth, so no model generation is
+// needed (and a text-only model answer would trip the #807
+// gate). A successful tier switch is written back to the
+// models.yaml the router loads. Returns true when handled;
+// false falls through to the normal agent path.
+async function tryPostModelSelection(client, { channel, ts, text }) {
+  if (!classifyModelSelectionRequest(text)) return false;
+  try {
+    const replyText = handleModelSelectionAsk(text);
+    if (!replyText) return false;
+    await client.chat.postMessage({ channel, thread_ts: ts, text: replyText });
+    console.log(`[directivePoll] model selection reply posted on ${channel}:${ts}`);
+    return true;
+  } catch (e) {
+    console.error(`[directivePoll] model selection reply failed for ${channel}:${ts}:`, e.message);
+    return false;
+  }
+}
+
+// US-FW-063 (US-143): a memory-inspection ask gets the deterministic
+// store-backed inspection reply posted directly in thread — the
+// store is the source of truth, so no model generation is needed
+// (and the #807 gate would reject a text-only model answer with no
+// tool work). Returns true when the reply posted; false falls
+// through to the normal agent path rather than stalling.
+async function tryPostMemoryInspection(client, { channel, ts, agentId, text }) {
+  const kind = classifyMemoryInspectionRequest(text);
+  if (!kind) return false;
+  try {
+    const replyText = await buildMemoryInspectionReply({
+      store: getDefaultStore(), agentId, kind,
+    });
+    await client.chat.postMessage({ channel, thread_ts: ts, text: replyText });
+    console.log(`[directivePoll] memory inspection (${kind}) reply posted for ${agentId} on ${channel}:${ts}`);
+    return true;
+  } catch (e) {
+    console.error(`[directivePoll] memory inspection reply failed for ${channel}:${ts}:`, e.message);
+    return false;
+  }
+}
+
+// US-FW-050 (US-130): channel defaults for natural-language intake —
+// keep in step with directiveScan.DEFAULT_CHANNEL_DEFAULTS.
+const NATURAL_CHANNEL_DEFAULTS = {
+  'C0ASH4TF604': 'execPM', // #management
+  'C0ASDH1HC1Y': 'cmo', // #marketing
+  'C0ASH4ZHGQL': 'cro', // #research
+};
+const { tryClaim, releaseClaim, completeClaim, sweepExpiredClaims } = require('./directiveClaims');
 
 const STATE_PATH = POLL_STATE_PATH; // engine/.directive-poll-state.json (see directiveState.js)
 // Channels the team actually uses for directives.
 const CHANNELS = [
   'C0ASH4TF604', // #management
   'C0ASDH1HC1Y', // #marketing
+  'C0ASH4ZHGQL', // #research — Gate 1 Fix 1 (mini-soak 2026-11-21 orders #2/#6):
+                 // keep in step with directiveScan.DEFAULT_CHANNELS; the two
+                 // intake paths must not drift apart on channel coverage.
 ];
+
+// Directive execution envelopes (Phase 1 slice 1, Nov 21, 2026; recalibrated
+// in slice 2 the same day). Both defaults were 300,000ms — the workflow
+// cap killed the soak's v1 directive mid-generation ("Agent cto timed
+// out after 300s") while its first leg was still running, and the inline
+// cap was below even one local leg budget. Slice 1 set 3,600,000ms
+// against the local-first profile's then-worst rotation total of
+// 2,640,000ms; slice 2's live battery measured the real agent payload
+// at 8,194 tokens (not the ~4,500-token fixture), the local leg budget
+// rose to 900,000ms, and the worst rotation total is now 3,840,000ms —
+// so the envelopes are 5,400,000ms, still strictly exceeding every
+// shipped profile's worst case per the invariant in
+// engine/tests/budget-invariant.test.js. Envelopes are last-resort
+// kill switches, not targets: a directive that needs anywhere near
+// this much rotation is already a failure the retry / dead-letter
+// machinery should surface, not a success to wait for.
+const DEFAULT_INLINE_TIMEOUT_MS = 5400000;
+const DEFAULT_WORKFLOW_TIMEOUT_MS = 5400000;
 
 // Resolve a channel name or ID to a Slack channel ID.
 // If it's already an ID (starts with C), return as-is.
@@ -88,7 +221,8 @@ const {
   buildReceiptSummary, queueRetry, dropPendingRetry, drainPendingRetry,
   drainDeadLetterRequeues, recordRetryFailure, hasVerifiableEvidenceIn,
   countToolReceiptsSince, hasEvidenceMarker, sanitizePostText, finalizeDelegation,
-  MAX_PENDING_RETRY, REQUEUE_COOLDOWN_MS, MAX_REQUEUES,
+  MAX_PENDING_RETRY, REQUEUE_COOLDOWN_MS, MAX_REQUEUES, MAX_DIRECTIVE_ATTEMPTS,
+  postDeadLetterNotice,
 } = directiveFinalize;
 
 // Touch Vikunja: when an agent handles a directive, update their active tasks
@@ -138,6 +272,19 @@ async function enforceProgress(agentId) {
 // and state updates stay serial in message order so watermark/retry/
 // dead-letter semantics are unchanged.
 const DELEGATION_CONCURRENCY = 2;
+
+// DIRECTIVE LANE (Phase 1 slice 2, Nov 21, 2026): every LLM-executing
+// call this process makes goes through the lane (engine/directiveLane
+// .js) — batch delegations as 'directive' work, roadblock routing as
+// 'board' work. The lane is the process-wide cap on simultaneous
+// route attempts (the soak stacked 8 in flight against a single-slot
+// Ollama) and guarantees a waiting directive is admitted before
+// waiting board work whenever a slot frees. Its cap equals
+// DELEGATION_CONCURRENCY so batch behavior in isolation is unchanged;
+// what changes is that nothing else in this process executes an LLM
+// delegation outside the same budget.
+const { createDirectiveLane } = require('./directiveLane');
+const directiveLane = createDirectiveLane({ cap: DELEGATION_CONCURRENCY });
 
 // PRIORITY TIERS (Oct 5, 2026 — Jesse: "should certain agents get priority?"):
 // Not all work is equal. Revenue work outranks internal work. Jesse's direct
@@ -260,17 +407,20 @@ function __setIntakeStoreForTest(store) { _intakeStore = store; }
 // Inline execution — the pre-Phase-B path with its semantics preserved:
 // pass the message ts so the agent can reply in the directive's thread
 // (fixes the "0 replies" bug where agents posted top-level), and the
-// hang envelope from Oct 4/5/6, 2026 (300s: the expert lens context
-// slows generation; concurrent execution means a longer per-delegation
-// timeout doesn't stall the batch). Phase B adds only the run-context
-// wrapper (checkpointing) around the same call.
-async function executeInline(item, { timeoutMs = 300000 } = {}) {
+// hang envelope (DEFAULT_INLINE_TIMEOUT_MS — raised from the Oct 4/5/6,
+// 2026 300s value by Phase 1 slice 1; see the constants block above).
+// Phase B adds only the run-context wrapper (checkpointing) around the
+// same call.
+async function executeInline(item, { timeoutMs = DEFAULT_INLINE_TIMEOUT_MS } = {}) {
   const { agent, agentId, text, channel, m } = item;
   const { runWithRunContext } = require('./runContext');
   const { directiveRunId } = require('./directiveWorkflow');
   let timer = null;
+  // US-168 / US-FW-088: an action directive's whole delegation tree is
+  // evidence-required — the flag rides the run context so every agent
+  // generation under this run refuses to finalize on prose alone.
   const result = await runWithRunContext(
-    { runId: directiveRunId(channel, m.ts), checkpointStore: getDurableCheckpointStore() },
+    { runId: directiveRunId(channel, m.ts), checkpointStore: getDurableCheckpointStore(), evidenceRequired: directiveFinalize.requiresActionEvidence(text) },
     () => Promise.race([
       agent.handleDelegation(text, new Set(), channel, m.ts),
       new Promise((_, reject) => {
@@ -291,7 +441,7 @@ async function executeInline(item, { timeoutMs = 300000 } = {}) {
 // settlement of its intake record. Returns the step's result, or null
 // when the run failed or did not settle within the wait — null feeds
 // the same retry machinery as an inline failure.
-async function executeViaWorkflow(item, { timeoutMs = 300000, pollMs = 1000 } = {}) {
+async function executeViaWorkflow(item, { timeoutMs = DEFAULT_WORKFLOW_TIMEOUT_MS, pollMs = 1000 } = {}) {
   const { channel, m, text, msgTs, agentId } = item;
   const intake = getIntakeStore();
   const { directiveRunId } = require('./directiveWorkflow');
@@ -350,8 +500,32 @@ async function main() {
   if (!token) { console.error('[directivePoll] no Slack token'); process.exit(1); }
   const client = new WebClient(token);
 
+  // AUTONOMOUS-DUTY SUPPRESSION (Phase 1 slice 2, Nov 21, 2026): this
+  // process wires every agent module below purely to execute
+  // delegations. Agent init() also arms autonomous duties (crons +
+  // startup timers that call the LLM unprompted) — in a poll cycle
+  // those fire mid-execution and queue on the same single-slot local
+  // model as the directive (live evidence: staging battery A, where
+  // the jobcoach startup search starved the directive's first leg
+  // into a 600s timeout). Duties belong to the long-lived hosts
+  // (index.js / runStandalone), which never set this flag. See
+  // utils/autonomousDuties.js.
+  process.env.MACF_AUTONOMOUS_DUTIES = 'off';
+
   const state = loadState();
   let processed = 0;
+
+  // CLAIM SWEEP (Phase 4, US-FW-040): claims left by a cycle that
+  // died mid-execution (never settled by finalize) expire after
+  // the envelope budget; the sweep returns those directives to
+  // the retry queue with their original payload, so a crashed
+  // directive is delayed, never lost — even below the watermark.
+  try {
+    const swept = sweepExpiredClaims(state, { requeue: (entry) => queueRetry(state, entry) });
+    if (swept.length) console.log(`[directivePoll] claim sweep recovered ${swept.length} crashed directive(s) into the retry queue`);
+  } catch (e) {
+    console.error('[directivePoll] claim sweep failed:', e.message);
+  }
 
   // PHASE F (Vikunja #789) — fallback-only mode. With
   // MACF_ENGINE_INTAKE=1 the engine owns scanning, registration and
@@ -430,10 +604,21 @@ async function main() {
   // AUTO-REQUEUE (Oct 15, 2026): dead-lettered directives whose cooldown has
   // elapsed drain FIRST (they are the oldest outstanding work), then the
   // regular retry queue.
-  drainDeadLetterRequeues(state, client, pendingDelegations);
-  drainPendingRetry(state, client, pendingDelegations);
+  drainDeadLetterRequeues(state, client, pendingDelegations, Date.now(), { claimer: 'poller' });
+  drainPendingRetry(state, client, pendingDelegations, { claimer: 'poller' });
 
-  for (const channel of CHANNELS) {
+  // US-FW-067 (US-147): DM intake — discover the DM conversations
+  // that exist and scan them alongside the configured channels, the
+  // same merge the engine scanner (directiveScan.scanAll) performs,
+  // so the two intake paths cannot drift on DM coverage either.
+  // Discovery failure never blocks the configured channels.
+  const dmDiscovery = await discoverDMChannels(client);
+  if (dmDiscovery.error && client.conversations && typeof client.conversations.list === 'function') {
+    console.error(`[directivePoll] DM discovery failed (configured channels still scanned): ${dmDiscovery.error}`);
+  }
+  const scanChannels = mergeScanChannels(CHANNELS, dmDiscovery.channels);
+
+  for (const channel of scanChannels) {
     const lastTs = state[channel] || '0';
     let history;
     try {
@@ -449,6 +634,19 @@ async function main() {
     for (const m of msgs) {
       const text = m.text || '';
       const msgTs = parseFloat(m.ts);
+
+      // US-FW-067 (US-147): in a DM channel the crew's own output is
+      // TOP-LEVEL by nature (DM notifications to the user), not a
+      // threaded reply as in channels — so bot authorship alone
+      // means never intaken there (routeDMMessage's bot_authored
+      // rule at the path level; same guard as directiveScan). Found
+      // live 2026-11-30: the first DM-discovery cycle registered
+      // the crew's own "Heads up" DM notifications as natural human
+      // intake. Mark as seen and move on.
+      if (isDMChannelId(channel) && (Boolean(m.bot_id) || m.subtype === 'bot_message')) {
+        if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+        continue;
+      }
 
       // ROADBLOCK DETECTION (Oct 4, 2026 — Jesse's capability escalation rule)
       //
@@ -502,10 +700,13 @@ async function main() {
             // entry point as directives — workflow path when enabled,
             // inline otherwise — so no directive-path execution happens
             // outside it (US-B1.2 coverage).
-            await executeDelegation(
+            // Phase 1 slice 2: roadblock routing is BOARD work in the
+            // directive lane — it shares the process's route-attempt
+            // budget and yields admission to waiting directives.
+            await directiveLane.run('board', () => executeDelegation(
               { channel, m: { ts: m.ts }, text: roadblockMsg, msgTs, agentId: 'execPM', agent: execPMAgent },
               { timeoutMs: 60000 }
-            ).catch(e => console.error(`[directivePoll] execPM roadblock routing failed:`, e.message));
+            )).catch(e => console.error(`[directivePoll] execPM roadblock routing failed:`, e.message));
           }
         } catch (e) {
           console.error(`[directivePoll] Roadblock routing error:`, e.message);
@@ -528,6 +729,155 @@ async function main() {
         if (/\[from:/i.test(text)) {
           console.log(`[directivePoll] ⚠ NEAR-MISS: unparseable delegation header (check arrow/format): "${text.slice(0, 100)}"`);
         }
+        // US-FW-050 (US-130) natural-language intake: a plain human
+        // message is routed to an agent instead of being marked seen
+        // and forgotten (Gate 3 finding PF-3). The crew's own output
+        // keeps the old mark-as-seen behavior — crew output is always
+        // a THREADED bot reply (acks, validated replies, dead-letter
+        // notices), so a threaded bot message is never routed. A
+        // top-level message is a human post (in staging, the persona
+        // campaign posts its simulated-human messages top-level via
+        // the bot token — PF-3's own message, ts 1795904534.258049,
+        // was posted exactly that way).
+        // US-FW-081 (US-161): a crew-authored sub-result message is
+        // never claimed as a new directive — the self-trigger loop
+        // in which a sub-agent's own reply re-entered intake as
+        // fresh work (R-CEO-2 re-run 5). Crew authorship is proven
+        // by a ts recorded as a sub-result post (finalize records
+        // them in state._subResultPosts) or a username matching a
+        // crew agent's Slack name. Simulated-human campaign posts
+        // carry neither marker, so they still route normally.
+        try {
+          const { shouldClaimAsDirective } = require('../utils/teamPackageAssembly');
+          const { AGENTS } = require('../config');
+          const authorAgentId = m.username
+            ? (Object.keys(AGENTS || {}).find(id => AGENTS[id] && AGENTS[id].slackName === m.username) || null)
+            : null;
+          if (!shouldClaimAsDirective(
+            { ts: m.ts, authorAgentId, text },
+            { knownSubResultTs: Array.isArray(state._subResultPosts) ? state._subResultPosts : [] },
+          )) {
+            console.log(`[directivePoll] US-161: crew sub-result ${channel}:${m.ts} not claimed as a directive (self-trigger guard)`);
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            continue;
+          }
+        } catch (e) { /* guard unavailable: intake proceeds as before */ }
+        const isBotAuthored = (Boolean(m.bot_id) || m.subtype === 'bot_message')
+          && Boolean(m.thread_ts) && m.thread_ts !== m.ts;
+        const cls = isBotAuthored
+          ? 'bot'
+          : classifyNaturalMessage({ text, user: m.user, botUserId: null });
+        if (cls === 'natural') {
+          const naturalAgentId = routeNaturalMessage({ channel, channelDefaults: NATURAL_CHANNEL_DEFAULTS });
+          if (!naturalAgentId) {
+            if (!state._deadLetter) state._deadLetter = [];
+            if (!state._deadLetter.some(e => e.channel === channel && e.ts === m.ts)) {
+              state._deadLetter.push(naturalDeadLetter({ channel, ts: m.ts, text }));
+            }
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            continue;
+          }
+          const naturalAgent = getAgent(naturalAgentId);
+          if (!naturalAgent || typeof naturalAgent.handleDelegation !== 'function') {
+            console.error(`[directivePoll] natural intake: ${naturalAgentId} has no handleDelegation — dead-lettering natural_unroutable`);
+            if (!state._deadLetter) state._deadLetter = [];
+            if (!state._deadLetter.some(e => e.channel === channel && e.ts === m.ts)) {
+              state._deadLetter.push(naturalDeadLetter({ channel, ts: m.ts, text }));
+            }
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            continue;
+          }
+          if (typeof naturalAgent.init === 'function') {
+            try { naturalAgent.init({ client }); } catch (e) { /* already inited */ }
+          }
+          // US-FW-075 (US-155): the claim stores the SAME wrapped
+          // execution text handed to the agent below — one text, two
+          // uses — so a claim-sweep recovery can never diverge from
+          // the form the agent's delegation parser accepts.
+          const naturalTargetName = AGENT_DISPLAY_NAMES[naturalAgentId] || naturalAgentId;
+          const naturalExecText = `[from: Human → ${naturalTargetName}] ${text}`;
+          const claimOutcome = tryClaim(state, {
+            channel, ts: m.ts, claimer: 'poller',
+            item: { agentId: naturalAgentId, msgTs, text: naturalExecText, requeues: 0, attempts: 0 },
+          });
+          if (claimOutcome === 'held') {
+            console.log(`[directivePoll] natural message ${channel}:${m.ts} already claimed (in flight) — scan skipping`);
+            continue;
+          }
+          if (claimOutcome === 'completed') {
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            continue;
+          }
+          // Acknowledgement first (AC2): a threaded ack naming the
+          // picking-up agent, posted for every natural message —
+          // including greetings/tests — so nothing stalls silently.
+          try {
+            await client.chat.postMessage({
+              channel, thread_ts: m.ts,
+              text: buildAckText({ agentId: naturalAgentId }),
+            });
+          } catch (e) {
+            console.error(`[directivePoll] natural intake ack failed for ${channel}:${m.ts}:`, e.message);
+          }
+          // US-FW-051 (US-131): a conversational natural message
+          // (greeting / acknowledgement / test asking for no work)
+          // gets the deterministic plain conversational reply
+          // directly — it never enters the agent's task-oriented
+          // generation path, whose tool catalogue produced PF-3's
+          // false "cannot post to Slack" disclaimer and unrelated
+          // Vikunja solicitation. The deterministic reply is checked
+          // against the quality gate before posting; if the check
+          // or the post fails, execution falls through to the
+          // normal agent path below rather than stalling.
+          // US-FW-063 (US-143): memory-inspection asks are answered
+          // deterministically from the store before any other path.
+          // US-FW-066 (US-146): model-selection asks likewise.
+          if (await tryPostMorningBriefing(client, { channel, ts: m.ts, text })) {
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            completeClaim(state, { channel, ts: m.ts });
+            processed++;
+            continue;
+          }
+          if (await tryPostModelSelection(client, { channel, ts: m.ts, text })) {
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            completeClaim(state, { channel, ts: m.ts });
+            processed++;
+            continue;
+          }
+          if (await tryPostMemoryInspection(client, { channel, ts: m.ts, agentId: naturalAgentId, text })) {
+            if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+            completeClaim(state, { channel, ts: m.ts });
+            processed++;
+            continue;
+          }
+          const naturalIntent = classifyNaturalIntent({ text });
+          if (naturalIntent === 'conversational') {
+            const replyText = buildConversationalReply({ text, agentId: naturalAgentId });
+            const violations = checkNaturalReplyQuality(replyText, { originalText: text, intent: naturalIntent });
+            if (violations.length) {
+              console.error(`[directivePoll] natural conversational reply failed its own quality check for ${channel}:${m.ts}: ${violations.map(v => v.kind).join(', ')} — falling through to agent path`);
+            } else {
+              try {
+                await client.chat.postMessage({ channel, thread_ts: m.ts, text: replyText });
+                console.log(`[directivePoll] natural conversational reply posted for ${naturalAgentId} on ${channel}:${m.ts}`);
+                if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+                completeClaim(state, { channel, ts: m.ts });
+                processed++;
+                continue;
+              } catch (e) {
+                console.error(`[directivePoll] natural conversational reply post failed for ${channel}:${m.ts}:`, e.message);
+              }
+            }
+          }
+          console.log(`[directivePoll] natural intake routing to ${naturalAgentId}: "${text.slice(0, 80)}"`);
+          pendingDelegations.push({
+            channel, m, msgTs, agentId: naturalAgentId, agent: naturalAgent,
+            text: naturalExecText,
+            kind: 'natural',
+            naturalIntent,
+          });
+          continue;
+        }
         // Non-directive: safe to mark as seen immediately.
         if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
         continue;
@@ -538,7 +888,23 @@ async function main() {
       const toName = toNameRaw.toLowerCase().replace(/[\s-]+/g, '');
       const agentId = DELEGATION_TARGETS[toName];
       if (!agentId || !AGENT_IDS.includes(agentId)) {
-        console.log(`[directivePoll] no agent for target "${toNameRaw}" (from ${fromName}) — skipping`);
+        // Gate 1 Fix 2 (mini-soak 2026-11-21): same durable-trace rule as
+        // the engine scanner — an unroutable directive leaves an
+        // 'unknown_target' dead-letter entry (no requeueAt/fullText, so
+        // it can never resurrect), never just a log line. This is the
+        // skip that swallowed "[from: CEO → COO]" before COO was mapped
+        // to execPM in DELEGATION_TARGETS.
+        console.error(`[directivePoll] ⚠ UNKNOWN TARGET ${channel}:${m.ts} reason=unknown_target target="${toNameRaw}" (from ${fromName}) — dead-lettering for human review`);
+        if (!state._deadLetter) state._deadLetter = [];
+        if (!state._deadLetter.some(e => e.channel === channel && e.ts === m.ts)) {
+          state._deadLetter.push({
+            channel, ts: m.ts, agentId: null,
+            target: toNameRaw,
+            text: text.slice(0, 200),
+            failedAt: new Date().toISOString(),
+            reason: 'unknown_target',
+          });
+        }
         // Mark as seen to avoid reprocessing an unroutable directive.
         if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
         continue;
@@ -596,6 +962,49 @@ async function main() {
         updateAgentHealth(agentId, 'failed');
         continue;
       }
+      // CLAIM (Phase 4, US-FW-040): claim the directive BEFORE it
+      // enters the batch. The retry/dead-letter drains above claim
+      // what they push, so a directive the drain already claimed is
+      // 'held' here and never pushed twice (Phase 3's battery A
+      // double execution). A 'completed' mark means a previous
+      // cycle finished it but its state commit was interrupted —
+      // advance the watermark and move on. The claim is saved to
+      // disk before the batch executes (below), so it survives
+      // this process.
+      const claimOutcome = tryClaim(state, {
+        channel, ts: m.ts, claimer: 'poller',
+        item: { agentId, msgTs, text, requeues: 0, attempts: 0 },
+      });
+      if (claimOutcome === 'held') {
+        console.log(`[directivePoll] ${agentId} directive ${directiveKey} already claimed (in flight) — scan skipping`);
+        continue;
+      }
+      if (claimOutcome === 'completed') {
+        console.log(`[directivePoll] ${agentId} directive ${directiveKey} already completed (claim mark) — advancing watermark`);
+        if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+        continue;
+      }
+      // US-FW-063 (US-143): a header directive that is a memory-
+      // inspection ask is answered deterministically from the store.
+      // US-FW-066 (US-146): model-selection asks likewise.
+      if (await tryPostMorningBriefing(client, { channel, ts: m.ts, text })) {
+        if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+        completeClaim(state, { channel, ts: m.ts });
+        processed++;
+        continue;
+      }
+      if (await tryPostModelSelection(client, { channel, ts: m.ts, text })) {
+        if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+        completeClaim(state, { channel, ts: m.ts });
+        processed++;
+        continue;
+      }
+      if (await tryPostMemoryInspection(client, { channel, ts: m.ts, agentId, text })) {
+        if (msgTs > parseFloat(state[channel] || '0')) state[channel] = m.ts;
+        completeClaim(state, { channel, ts: m.ts });
+        processed++;
+        continue;
+      }
       // CONCURRENCY (Oct 5, 2026): Don't await the delegation inline —
       // queue it for the concurrent batch after the scan. The slow LLM
       // call runs in parallel with the other directives' calls.
@@ -643,14 +1052,24 @@ async function main() {
     // without the explicit queue.
     for (const dropped of pendingDelegations.slice(MAX_BATCH)) {
       queueRetry(state, dropped);
+      // US-FW-040: the retry queue owns the dropped directives now.
+      releaseClaim(state, { channel: dropped.channel, ts: dropped.m.ts });
     }
     pendingDelegations.length = MAX_BATCH;
   }
+  // CLAIM DURABILITY (Phase 4, US-FW-040): persist the state —
+  // claims, drained queues, scan watermarks — BEFORE any
+  // delegation executes. A cycle killed mid-batch then leaves
+  // live claims on disk: the next cycle skips the in-flight
+  // directives instead of re-executing them, and the claim sweep
+  // recovers them after the envelope budget if they never settle.
+  try { saveState(state); } catch (e) { console.error('[directivePoll] pre-execution claim save failed:', e.message); }
   if (pendingDelegations.length > 0) {
     console.log(`[directivePoll] running ${pendingDelegations.length} delegation(s) concurrently (cap ${DELEGATION_CONCURRENCY})`);
     const batchStart = Date.now();
     const delegationResults = await mapWithConcurrency(
-      pendingDelegations, DELEGATION_CONCURRENCY, runDelegation
+      pendingDelegations, DELEGATION_CONCURRENCY,
+      (item) => directiveLane.run('directive', () => runDelegation(item))
     );
     console.log(`[directivePoll] concurrent delegations finished in ${((Date.now() - batchStart) / 1000).toFixed(1)}s`);
     for (let i = 0; i < pendingDelegations.length; i++) {
@@ -662,6 +1081,8 @@ async function main() {
         // Retry-queue: the scan-phase watermark may already be past this
         // directive, so re-scanning is not guaranteed.
         queueRetry(state, item);
+        // US-FW-040: finalize never ran — release the claim here.
+        releaseClaim(state, { channel: item.channel, ts: item.m.ts });
         continue;
       }
       try {
@@ -672,6 +1093,8 @@ async function main() {
         // Retry-queue: the scan-phase watermark may already be past this
         // directive, so re-scanning is not guaranteed.
         queueRetry(state, item);
+        // US-FW-040: finalize threw before it could settle the claim.
+        releaseClaim(state, { channel: item.channel, ts: item.m.ts });
       }
     }
   }
@@ -741,4 +1164,4 @@ if (require.main === module) {
   }).catch(e => { console.error('[directivePoll] fatal:', e.message); process.exit(1); });
 }
 
-module.exports = { queueRetry, dropPendingRetry, drainPendingRetry, drainDeadLetterRequeues, recordRetryFailure, MAX_PENDING_RETRY, REQUEUE_COOLDOWN_MS, MAX_REQUEUES, linkDirectiveToTask, finalizeDelegation, hasVerifiableEvidenceIn, countToolReceiptsSince, sanitizePostText, parseDelegationHeader, executeDelegation, executeInline, executeViaWorkflow, workflowModeEnabled, phaseFFallbackDecision, __setIntakeStoreForTest };
+module.exports = { queueRetry, dropPendingRetry, drainPendingRetry, drainDeadLetterRequeues, recordRetryFailure, MAX_PENDING_RETRY, REQUEUE_COOLDOWN_MS, MAX_REQUEUES, MAX_DIRECTIVE_ATTEMPTS, postDeadLetterNotice, linkDirectiveToTask, finalizeDelegation, hasVerifiableEvidenceIn, countToolReceiptsSince, sanitizePostText, parseDelegationHeader, executeDelegation, executeInline, executeViaWorkflow, workflowModeEnabled, phaseFFallbackDecision, __setIntakeStoreForTest, DEFAULT_INLINE_TIMEOUT_MS, DEFAULT_WORKFLOW_TIMEOUT_MS, directiveLane, CHANNELS };

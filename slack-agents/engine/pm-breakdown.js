@@ -66,7 +66,7 @@ function callGateway(messages, maxTokens = 2000) {
  * @returns {Promise<Array>} - user stories with acceptance criteria
  */
 async function pmBreakdown(req) {
-  const prompt = `You are the PM (execPM) for a MACF AI team. Break this requirement into user stories.
+  const prompt = `You are the PM (execPM) for a Spokbot AI team. Break this requirement into user stories.
 
 Requirement:
 - Type: ${req.type}
@@ -76,13 +76,16 @@ Requirement:
 
 For each user story, provide:
 1. Title (clear, actionable)
-2. User story ("As a [who], I [want] so that [why]")
-3. Acceptance criteria (numbered list, testable)
-4. Assigned to: ${req.assignedRole}
+2. User story in the exact standard format: "As a [role], I want [capability], so that [outcome]"
+3. Difficulty score: story points (Fibonacci: 1, 2, 3, 5, 8, 13) as "points"
+4. Acceptance criteria (numbered list, each in Given/When/Then form, testable)
+5. Assigned to: ${req.assignedRole}
+
+Every story must carry all of: the standard-format statement, a points score, and acceptance criteria. A story missing any of the three is malformed and must not be produced.
 
 Output as JSON array. No markdown, just JSON.
 Example:
-[{"title": "...", "story": "As a...", "acceptance": ["1. ...", "2. ..."], "assignTo": "cmo"}]`;
+[{"title": "...", "story": "As a...", "points": 3, "acceptance": ["1. Given ..., when ..., then ...", "2. ..."], "assignTo": "cmo"}]`;
 
   const response = await callGateway([
     { role: 'system', content: 'You are an expert agile PM. Output only valid JSON.' },
@@ -171,6 +174,7 @@ async function writeStoriesToVikunja(req, stories, opts = {}) {
   for (const story of stories) {
     const lines = [];
     if (story.story) lines.push(story.story);
+    if (typeof story.points === 'number') lines.push('', `Difficulty: ${story.points} points`);
     if (Array.isArray(story.acceptance) && story.acceptance.length > 0) {
       lines.push('', 'Acceptance criteria:', ...story.acceptance);
     }

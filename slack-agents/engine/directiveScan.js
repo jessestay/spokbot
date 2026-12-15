@@ -42,10 +42,35 @@ const path = require('path');
 const { DELEGATION_TARGETS } = require('../config');
 const { updateAgentHealth } = require('./directiveFinalize');
 const { directiveRunId } = require('./directiveWorkflow');
+const {
+  classifyNaturalMessage,
+  routeNaturalMessage,
+  buildNaturalIntakeRecord,
+  naturalDeadLetter,
+} = require('../utils/naturalLanguageIntake');
+const {
+  discoverDMChannels,
+  mergeScanChannels,
+  isDMChannelId,
+} = require('../utils/dmIntake');
+
+// US-FW-050 (US-130): default agent per scanned channel for natural-
+// language intake. #management triages through execPM (operations),
+// #marketing through the CMO, #research through the CRO. Channels not
+// listed fall back to execPM triage inside routeNaturalMessage.
+const DEFAULT_CHANNEL_DEFAULTS = {
+  'C0ASH4TF604': 'execPM', // #management
+  'C0ASDH1HC1Y': 'cmo', // #marketing
+  'C0ASH4ZHGQL': 'cro', // #research
+};
 
 const DEFAULT_CHANNELS = [
   'C0ASH4TF604', // #management
   'C0ASDH1HC1Y', // #marketing
+  'C0ASH4ZHGQL', // #research — Gate 1 Fix 1 (mini-soak 2026-11-21 orders #2/#6):
+                 // CRO directives posted in #research were never scanned.
+                 // ID matches config.js CHANNEL_IDS.research; the staging
+                 // retarget script rewrites it to the staging-research ID.
 ];
 const DEFAULT_AGENT_IDS = ['execPM', 'cmo', 'cco', 'cfo', 'cro', 'cto', 'cuxo', 'jobcoach', 'lawyer', 'facebook', 'hr'];
 const ROADBLOCKS_PATH = path.join(__dirname, '.roadblocks.json');
@@ -79,6 +104,8 @@ function createDirectiveScanner({
   retirement = null,
   roadblocksPath = ROADBLOCKS_PATH,
   historyLimit = 30,
+  channelDefaults = DEFAULT_CHANNEL_DEFAULTS,
+  botUserId = null,
 } = {}) {
   if (!client || !intake) throw new Error('createDirectiveScanner requires { client, intake }');
 
@@ -141,6 +168,19 @@ function createDirectiveScanner({
       const text = m.text || '';
       const msgTs = parseFloat(m.ts);
 
+      // US-FW-067 (US-147): in a DM channel the crew's own output is
+      // TOP-LEVEL by nature (DM notifications to the user), not a
+      // threaded reply as in channels — so bot authorship alone
+      // means never intaken there (routeDMMessage's bot_authored
+      // rule at the path level). Found live 2026-11-30: the first
+      // DM-discovery cycle registered the crew's own "Heads up"
+      // DM notifications as natural human intake. The watermark
+      // still advances — the message is handled, as crew output.
+      if (isDMChannelId(channel) && (Boolean(m.bot_id) || m.subtype === 'bot_message')) {
+        advance(m.ts);
+        continue;
+      }
+
       // ROADBLOCKS (same rule as the poller): recorded for CEO review
       // and routed to execPM — here as a roadblock-kind intake record,
       // executed by the workflow path and consumed fire-and-forget.
@@ -200,13 +240,96 @@ function createDirectiveScanner({
             });
             summary.deadLettered++;
           }
+          advance(m.ts);
+          continue;
+        }
+        // US-FW-050 (US-130) natural-language intake: a plain human
+        // message is registered as durable intake work instead of
+        // being skipped silently (Gate 3 finding PF-3). The crew's
+        // own output is ignored — crew output is always a THREADED
+        // bot reply (acks, validated replies, notices), so a threaded
+        // bot message is never routed; a top-level message is a
+        // human post (in staging the persona campaign posts its
+        // simulated-human messages top-level via the bot token).
+        // Empty messages are ignored. An unresolvable route leaves a
+        // durable 'natural_unroutable' dead-letter trace, never silence.
+        // US-FW-081 (US-161): same self-trigger guard as the poller —
+        // a crew-authored sub-result message (recorded sub-result ts
+        // in the shared poll state, or a username matching a crew
+        // agent's Slack name) is never registered as new intake.
+        try {
+          const { shouldClaimAsDirective } = require('../utils/teamPackageAssembly');
+          const { AGENTS } = require('../config');
+          const authorAgentId = m.username
+            ? (Object.keys(AGENTS || {}).find(id => AGENTS[id] && AGENTS[id].slackName === m.username) || null)
+            : null;
+          if (!shouldClaimAsDirective(
+            { ts: m.ts, authorAgentId, text },
+            { knownSubResultTs: Array.isArray(state._subResultPosts) ? state._subResultPosts : [] },
+          )) {
+            console.log(`[directiveScan] US-161: crew sub-result ${channel}:${m.ts} not registered as intake (self-trigger guard)`);
+            advance(m.ts);
+            continue;
+          }
+        } catch (e) { /* guard unavailable: intake proceeds as before */ }
+        const isBotAuthored = (Boolean(m.bot_id) || m.subtype === 'bot_message')
+          && Boolean(m.thread_ts) && m.thread_ts !== m.ts;
+        const cls = isBotAuthored
+          ? 'bot'
+          : classifyNaturalMessage({ text, user: m.user, botUserId });
+        if (cls === 'natural') {
+          const agentId = routeNaturalMessage({ channel, channelDefaults });
+          if (!agentId) {
+            if (!Array.isArray(state._deadLetter)) state._deadLetter = [];
+            if (!state._deadLetter.some(e => e.channel === channel && e.ts === m.ts)) {
+              state._deadLetter.push(naturalDeadLetter({ channel, ts: m.ts, text }));
+              summary.deadLettered++;
+            }
+            advance(m.ts);
+            continue;
+          }
+          const record = buildNaturalIntakeRecord({ channel, ts: m.ts, text, agentId });
+          try {
+            await intake.register({
+              ...record,
+              msgTs,
+              checkpointRunId: directiveRunId(channel, m.ts),
+              requeues: 0,
+            });
+          } catch (e) {
+            console.error(`[directiveScan] natural registration failed for ${channel}:${m.ts} — scan stops here, will retry:`, e.message);
+            break;
+          }
+          summary.registered++;
+          advance(m.ts);
+          continue;
         }
         advance(m.ts);
         continue;
       }
       const agentId = resolveAgentId(dm.to, agentIds);
       if (!agentId) {
-        console.log(`[directiveScan] no agent for target "${dm.to}" (from ${dm.from}) — skipping`);
+        // Gate 1 Fix 2 (mini-soak 2026-11-21): an unroutable directive
+        // must never vanish with only a log line — that zero-trace skip
+        // is how "[from: CEO → COO]" orders disappeared before COO was
+        // mapped to execPM. Record it in the dead-letter ledger with
+        // reason 'unknown_target' (same durable-trace rule as
+        // 'unparseable_header' above: NO requeueAt and NO fullText, so
+        // the dead-letter drain can never resurrect it as a directive;
+        // it stays recorded for human review). The watermark still
+        // advances — the trace, not a rescan loop, is the record.
+        console.error(`[directiveScan] ⚠ UNKNOWN TARGET ${channel}:${m.ts} reason=unknown_target target="${dm.to}" (from ${dm.from}) — no agent in the roster resolves to this name; dead-lettering for human review`);
+        if (!Array.isArray(state._deadLetter)) state._deadLetter = [];
+        if (!state._deadLetter.some(e => e.channel === channel && e.ts === m.ts)) {
+          state._deadLetter.push({
+            channel, ts: m.ts, agentId: null,
+            target: dm.to,
+            text: text.slice(0, 200),
+            failedAt: new Date().toISOString(),
+            reason: 'unknown_target',
+          });
+          summary.deadLettered++;
+        }
         advance(m.ts);
         continue;
       }
@@ -272,7 +395,21 @@ function createDirectiveScanner({
 
   async function scanAll(state) {
     const out = { channels: [], registered: 0, roadblocks: 0, deadLettered: 0, missed: 0 };
-    for (const channel of channels) {
+    // US-FW-067 (US-147): DM intake — discover the DM conversations
+    // that exist and scan them alongside the configured channels.
+    // Discovery failure is a value, never a throw: the configured
+    // channels are scanned exactly as before (Gate 1 coverage
+    // cannot regress). Per-message routing inside a DM channel
+    // rides the same paths as channel traffic: a header directive
+    // resolves through DELEGATION_TARGETS, an unknown target
+    // dead-letters with a trace, and a plain message falls back to
+    // execPM triage because a DM channel has no channel default.
+    const discovered = await discoverDMChannels(client);
+    if (discovered.error && client.conversations && typeof client.conversations.list === 'function') {
+      console.error(`[directiveScan] DM discovery failed (configured channels still scanned): ${discovered.error}`);
+    }
+    const scanChannels = mergeScanChannels(channels, discovered.channels);
+    for (const channel of scanChannels) {
       const s = await scanChannel(state, channel);
       out.channels.push(s);
       out.registered += s.registered;

@@ -4,7 +4,7 @@
  *
  * WHY THIS EXISTS: the Oct 28 pipeline deployment proved the artifacts work
  * but the harvest behind them was a one-off CEO-side run. Jesse's ruling:
- * it only counts when the MACF team's own machinery produces the outcome.
+ * it only counts when the Spokbot team's own machinery produces the outcome.
  * This module is that machinery for ingestion (Vikunja #907). It runs on
  * macf-server under the macf-job-harvest.timer systemd unit, in engine
  * context (HOME=engine-home, like macf-engine.service), and:

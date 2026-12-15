@@ -1,5 +1,5 @@
 {
-  "_comment": "MACF Scrum configuration \u2014 Jesse (Oct 10, 2026). Follows Alistair Cockburn's Crystal Clear methodology.",
+  "_comment": "Spokbot Scrum configuration \u2014 Jesse (Oct 10, 2026). Follows Alistair Cockburn's Crystal Clear methodology.",
   "cockburn_principles": {
     "expert_user_access": "Jesse is the product owner; all demos relay to him for approval (demoRelay.js)",
     "focus": "Sprint goals limited to 3 priorities max; WIP limits enforced",

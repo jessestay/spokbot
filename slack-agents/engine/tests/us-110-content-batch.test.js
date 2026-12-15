@@ -3,7 +3,7 @@
  * US-110 — Weekly content batch produced by the team (F2).
  *
  * Story: As a business owner, I want the weekly content batch produced
- * by the MACF team on the team's own schedule, so that Monday's drafts
+ * by the Spokbot team on the team's own schedule, so that Monday's drafts
  * are the team's work and blockers surface the same day.
  *
  * The framework component is engine/contentBatchTrigger.js: the

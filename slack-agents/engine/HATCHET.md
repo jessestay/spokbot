@@ -1,4 +1,4 @@
-# Hatchet — MACF durable execution layer
+# Hatchet — Spokbot durable execution layer
 
 **Status: implemented, flag-gated OFF.** The native in-process 30-min loop
 remains the active driver. Nothing here runs until `HATCHET_ENABLED=1` is
@@ -10,7 +10,7 @@ The native engine (`workEngine`'s `setInterval`) loses the in-flight cycle on
 any crash/restart and has no retry, no visibility, and no crash-resume. Hatchet
 (embedded, MIT, $0 infra) wraps the *existing* cycle logic in a durable
 workflow: a crash anywhere resumes the tick instead of silently stopping the
-team. MACF keeps its Vikunja lock, Slack personas, PM logic, escalation rules,
+team. Spokbot keeps its Vikunja lock, Slack personas, PM logic, escalation rules,
 and idle-revenue behavior — Hatchet only provides durable scheduling.
 
 No custom orchestrator was built; no Paperclip spike. CIO decision, 2026-09-25.

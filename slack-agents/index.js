@@ -1,5 +1,5 @@
-// index.js — MACF Slack Adapter v3
-// 9 MACF-aligned agents running as one Bolt Socket Mode process on Railway.
+// index.js — Spokbot Slack Adapter v3
+// 9 Spokbot-aligned agents running as one Bolt Socket Mode process on Railway.
 // Each agent has an isolated persona, memory, and responsibility set.
 // Inter-agent communication: [from: {Agent} → {Agent}] {message} pattern.
 
@@ -300,7 +300,7 @@ app.command('/health', async ({ ack, say }) => {
     return `• ${AGENTS[id]?.emoji || '🤖'} *${AGENTS[id]?.slackName || id}*: ✅ running`;
   }).join('\n');
 
-  await say(`*🤖 MACF Slack Team — Health Status*\n\n${checks}\n\n• Process uptime: ${Math.round(process.uptime() / 60)} minutes\n• Memory files: Railway /data volume`);
+  await say(`*🤖 Spokbot Slack Team — Health Status*\n\n${checks}\n\n• Process uptime: ${Math.round(process.uptime() / 60)} minutes\n• Memory files: Railway /data volume`);
 });
 
 app.command('/briefing', async ({ ack, say }) => {
@@ -403,12 +403,12 @@ async function start() {
   facebook.init(app);
   hr.init(app);
 
-  console.log('✅ All 11 MACF agents initialized');
+  console.log('✅ All 11 Spokbot agents initialized');
 
   // Open WebSocket connection to Slack
   await app.start();
 
-  // ── MACF 24/7 Work Engine ──
+  // ── Spokbot 24/7 Work Engine ──
   // In-process service loop: PM-led, Vikunja-backed, idle-time revenue mode.
   // Starts with the bot, so the team keeps working wherever the bot runs at boot.
   workEngine.init(app);
@@ -434,7 +434,7 @@ async function start() {
 
   console.log('');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('🤖 MACF Slack Team v3 — LIVE via Socket Mode (9 agents)');
+  console.log('🤖 Spokbot Slack Team v3 — LIVE via Socket Mode (9 agents)');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('  🔵 Exec PM    (@exec-pm)   — #exec-pm + ALL channels');
   console.log('  📊 CMO        (@cmo)        — #marketing, #research');

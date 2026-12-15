@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MACF Scrum Standup — hourly team standup, execPM as scrum master.
+ * Spokbot Scrum Standup — hourly team standup, execPM as scrum master.
  *
  * Jesse (Oct 10, 2026): "only daily stand up meetings of the team are to happen
  * hourly and should discuss what was accomplished and what each team member is

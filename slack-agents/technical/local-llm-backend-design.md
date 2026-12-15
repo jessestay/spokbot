@@ -6,7 +6,7 @@ alive. TDD: tests first, then code.
 
 ## Problem
 
-The MACF Slack team currently thinks through Claude Dispatch / the Anthropic
+The Spokbot Slack team currently thinks through Claude Dispatch / the Anthropic
 API (`slack-agents/utils/anthropic.js`). When API credits run out — as they
 did Sep 20–24, 2026 — the whole team goes dark for days. Jesse wants the team
 to keep running on the desktop's own hardware with local models, so an empty

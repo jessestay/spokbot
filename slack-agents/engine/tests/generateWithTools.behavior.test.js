@@ -68,8 +68,9 @@ describe('generateWithTools — real tool execution', () => {
     const full = path.join(SANDBOX, name);
     expect(fs.existsSync(full)).toBe(true);
     expect(fs.readFileSync(full, 'utf8')).toBe('hello tools');
-    // The tool result was fed back into the model's second round.
-    expect(seenMessages[1]).toMatch(/Tool result/);
+    // The tool result was fed back into the model's second round —
+    // US-150: inside the untrusted-data block, not as a raw result line.
+    expect(seenMessages[1]).toMatch(/BEGIN UNTRUSTED TOOL DATA/);
     expect(response).toMatch(/Wrote the file/);
     fs.unlinkSync(full);
   });

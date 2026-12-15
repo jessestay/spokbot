@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MACF User Stories — with BDD + TDD test attachments.
+ * Spokbot User Stories — with BDD + TDD test attachments.
  *
  * Jesse (Oct 10, 2026): "user stories with scores and acceptance criteria should
  * fit into these, each attached to automated bdd tests followed by automated TDD tests."

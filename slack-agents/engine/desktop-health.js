@@ -1,7 +1,7 @@
 /**
  * Desktop health monitoring + auto-diagnosis
  *
- * The MACF engine depends on Jesse's desktop (DESKTOP-4U63DES) for:
+ * The Spokbot engine depends on Jesse's desktop (DESKTOP-4U63DES) for:
  * - LiteLLM gateway (Qwen-first budget routing) on port 4000
  * - MCP token refresh (Canva, Buffer OAuth)
  * - Desktop Commander MCP

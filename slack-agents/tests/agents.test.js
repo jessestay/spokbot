@@ -152,7 +152,7 @@ describe('handleDelegation() matches correct patterns', () => {
   });
 });
 
-describe('Agent system prompts contain MACF isolation rule', () => {
+describe('Agent system prompts contain Spokbot isolation rule', () => {
   const { AGENTS } = require('../config');
   AGENT_FILES.forEach(agentId => {
     test(`${agentId} system prompt mentions isolated memory`, () => {

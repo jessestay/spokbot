@@ -1,6 +1,6 @@
 # Switching AI Models — Plain English Guide
 
-Your MACF team can use different AI models. Think of it like choosing an engine for your car — same car, different power and cost.
+Your Spokbot team can use different AI models. Think of it like choosing an engine for your car — same car, different power and cost.
 
 ## The Three Tiers
 

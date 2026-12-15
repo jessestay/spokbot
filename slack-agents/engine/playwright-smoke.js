@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
   } catch (e) {
     mode = 'fallback-setContent';
     console.log('goto failed:', String(e.message).split('\n')[0]);
-    await page.setContent('<title>macf-smoke</title><h1>MACF Playwright smoke test</h1>');
+    await page.setContent('<title>macf-smoke</title><h1>Spokbot Playwright smoke test</h1>');
     console.log('fallback page title:', await page.title());
   }
   const shot = path.join(__dirname, '..', '.state', 'playwright-smoke.png');

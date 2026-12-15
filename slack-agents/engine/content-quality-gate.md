@@ -1,4 +1,4 @@
-# Content Quality Gate — MACF Engine
+# Content Quality Gate — Spokbot Engine
 
 Every agent must run this gate BEFORE any content is presented to Jesse or
 posted anywhere for approval. No draft reaches a human until it passes every

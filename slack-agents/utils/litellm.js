@@ -32,6 +32,23 @@ const breaker = require('./circuitBreaker');
 // a caller supplies a sessionId — without one the wire format is exactly
 // what it was before Phase D.
 const promptCache = require('./promptCache');
+// US-FW-080 / US-160 (Gate 3): step payload budget. Decomposition
+// multiplied large-payload calls across sub-runs and empty responses
+// were answered only by resending the same oversized payload
+// (R-CEO-2 re-run 4: 115 rotations). chatTurn now compacts an
+// over-budget step payload before sending; the empty-streak
+// fail-fast half of US-160 lives in generateWithTools' step-retry
+// loop (utils/anthropic.js), which owns the step boundary —
+// chatTurn's own rotation contract (rotate across legs, then the
+// all-models-failed error) is unchanged.
+const stepPayloadBudget = require('./stepPayloadBudget');
+// US-FW-083 / US-163 (Gate 3): local model concurrency gate. The local
+// engine serves one parallel slot; concurrent delegations queue inside
+// it and fail as 300s timeouts / empty responses. Local attempts pass
+// through the shared in-process gate (FIFO, bounded queue wait) so the
+// queue lives here instead of inside the engine. Cloud legs bypass it.
+const localModelGate = require('./localModelGate');
+const { CORE_TOOLS: STEP_CORE_TOOLS } = require('./toolBudget');
 
 // Tier routing settings come from config/models.yaml. The engine walks each
 // tier's chain top-down: on empty response it retries the same model
@@ -49,6 +66,36 @@ function routerSettings() {
     localTimeoutMs: Number.isInteger(s.local_timeout_ms) ? s.local_timeout_ms : null,
     logRouting: s.log_routing !== false,
   };
+}
+
+// Local routes: the legs a profile serves from the on-box Ollama. They
+// get settings.local_timeout_ms instead of the cloud attempt budget —
+// cold loads + CPU prompt evaluation legitimately exceed it (#807
+// Phase 1). 'macf-local-smart' (the local-first profile's primary leg)
+// was missing from this classification until Phase 1 slice 1
+// (Nov 21, 2026): the slowest leg was silently budgeted as a cloud
+// call — inverted at soak start (600s cloud vs 150s local), and a
+// 60s failure-by-construction in the example local-first profile.
+// Pinned by engine/tests/litellm-local-route.test.js.
+const LOCAL_ROUTES = new Set(['macf-local', 'macf-local-smart', 'macf-cheap']);
+function isLocalRoute(modelName) {
+  return typeof modelName === 'string' && LOCAL_ROUTES.has(modelName);
+}
+
+// Hard cap on ONE local attempt (Gate 3 staging-latency fix, Dec 5, 2026).
+// local_timeout_ms exists because cold loads + CPU prompt evaluation are
+// slow (#807), but the staging local-first profile's 900000 let a single
+// attempt burn 15 minutes and the two-leg smart chain 30 minutes per
+// model call; multiplied across a tool loop and the sweep's delegations,
+// cycles ran for hours and directives died at the lifetime cap with no
+// usable result (R-CEO-2 re-run 2). Config may ask for less, never more:
+// the effective local budget is min(config, this cap), falling back to
+// the cloud attempt budget when no local budget is configured.
+// Pinned by engine/tests/litellm-local-timeout-budget.test.js.
+const MAX_LOCAL_ATTEMPT_MS = 300000;
+function effectiveLocalTimeoutMs(localTimeoutMs, attemptTimeoutMs) {
+  const configured = Number.isInteger(localTimeoutMs) ? localTimeoutMs : attemptTimeoutMs;
+  return Math.min(configured, MAX_LOCAL_ATTEMPT_MS);
 }
 
 // Tier shorthand ('smart') -> full priority chain from models.yaml.
@@ -145,6 +192,63 @@ async function gatewayReachable({ base, agent, timeoutMs = 5000 }) {
     // preflight storms when the desktop is down.
     gatewayDownUntil = Date.now() + 60000;
     return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// Served-routes probe (Gate 1 Fix 4, Nov 27, 2026 — mini-soak root cause):
+// a tier chain in models.yaml can name routes the CONFIGURED gateway does
+// not serve. The staging gateway (litellm-staging.yaml) serves only the
+// local legs (macf-local-smart, macf-local, macf-cheap) — the local-first
+// proof environment physically cannot serve a cloud token — while the
+// local-first profile's smart rotation also named macf-smart-free and
+// macf-smart-paid. Every rotation burned attempts on guaranteed 400s and
+// the final error blamed the unserved routes, masking the real local
+// empties. Fix: before rotating, ask the gateway which routes it serves
+// (GET /v1/models, the OpenAI-compatible list every LiteLLM gateway
+// exposes) and drop unserved names from THIS call's rotation. If the
+// list cannot be learned (probe fails / empty / unexpected shape), the
+// chain is walked exactly as configured — no regression for gateways
+// whose served set is not enumerable this way.
+let servedRoutesCache = null; // { base, at, routes:Set<string> }
+const SERVED_ROUTES_TTL_MS = 60000;
+
+function _resetServedRoutesCache() { servedRoutesCache = null; }
+
+function filterChainToServedRoutes(chain, served) {
+  if (!served || typeof served.has !== 'function') return [...chain];
+  return chain.filter((name) => served.has(name));
+}
+
+async function getServedRoutes({ base, agent, timeoutMs = 5000 }) {
+  if (servedRoutesCache && servedRoutesCache.base === base
+      && Date.now() - servedRoutesCache.at < SERVED_ROUTES_TTL_MS) {
+    return servedRoutesCache.routes;
+  }
+  let timer;
+  try {
+    const resp = await Promise.race([
+      axios.get(`${base}/v1/models`, {
+        headers: { Authorization: `Bearer ${process.env.LITELLM_MASTER_KEY}` },
+        httpsAgent: agent,
+        httpAgent: agent,
+        proxy: false,
+        timeout: timeoutMs,
+        validateStatus: () => true,
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`served-routes probe timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+    const rows = resp && resp.data && Array.isArray(resp.data.data) ? resp.data.data : null;
+    if (!rows || rows.length === 0) return null;
+    const routes = new Set(rows.map((r) => r && r.id).filter((id) => typeof id === 'string' && id.length > 0));
+    if (routes.size === 0) return null;
+    servedRoutesCache = { base, at: Date.now(), routes };
+    return routes;
+  } catch (e) {
+    return null; // unlearnable -> caller walks the configured chain
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -268,7 +372,20 @@ async function chatTurn({ systemPrompt, userMessage, messages, model = 'smart', 
     if (logRouting) console.log('[litellm] desktop gateway unreachable — engaging VM-direct OpenRouter failover');
     return chatTurnDirect({ systemPrompt, userMessage, messages, maxTokens, tools, sessionId, cacheMode });
   }
-  const chain = resolveChain(model); // tier shorthand or full model id
+  let chain = resolveChain(model); // tier shorthand or full model id
+  // Gate 1 Fix 4: rotation names only served routes (see getServedRoutes).
+  const served = await getServedRoutes({ base, agent });
+  if (served) {
+    const filtered = filterChainToServedRoutes(chain, served);
+    if (filtered.length === 0) {
+      throw new Error(`litellm: no route in chain for '${model}' [${chain.join(' -> ')}] is served by gateway at ${base} (served: ${[...served].join(', ')}) — not served, failing before any attempt`);
+    }
+    if (filtered.length < chain.length) {
+      const dropped = chain.filter((n) => !served.has(n));
+      if (logRouting) console.log(`[litellm] dropping unserved route(s) from rotation for '${model}': ${dropped.join(', ')} (gateway serves: ${[...served].join(', ')})`);
+      chain = filtered;
+    }
+  }
   const body = {
     messages: messages || [
       ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
@@ -288,6 +405,31 @@ async function chatTurn({ systemPrompt, userMessage, messages, model = 'smart', 
     // regardless; routes that cannot honor it surface as model errors and
     // the chain falls through.
     body.response_format = responseFormat;
+  }
+  // US-FW-080 / US-160: compact an over-budget step payload BEFORE
+  // the cache wiring copies it — non-core tool schemas to index
+  // entries first, oldest history next, current instruction never
+  // dropped. Within-budget payloads pass through unchanged.
+  const stepBudgetTokens = stepPayloadBudget.stepBudgetFromEnv();
+  if (stepBudgetTokens > 0) {
+    const view = {
+      messages: body.messages,
+      tools: (body.tools || []).map((t) => {
+        const name = t && t.function && typeof t.function.name === 'string' ? t.function.name : '';
+        return { ...t, name, core: STEP_CORE_TOOLS.includes(name), schema: t && t.function ? t.function.parameters : undefined };
+      }),
+    };
+    const compactedStep = stepPayloadBudget.compactStepPayload(view, stepBudgetTokens);
+    if (compactedStep.compacted) {
+      body.messages = compactedStep.payload.messages;
+      if (body.tools) {
+        body.tools = compactedStep.payload.tools.map((t) => {
+          const { name, core, schema, ...rest } = t;
+          return rest;
+        });
+      }
+      if (logRouting) console.log(`[litellm] step payload compacted to budget ${stepBudgetTokens} (dropped ${compactedStep.droppedToolSchemas} tool schema(s), truncated ${compactedStep.truncatedMessages} message(s))`);
+    }
   }
   // Phase D (US-D1): cache construction on the stable prefix + session_id
   // for sticky routing, only when the caller supplied a session. The
@@ -352,9 +494,11 @@ async function chatTurn({ systemPrompt, userMessage, messages, model = 'smart', 
         // exceeds the 60s cloud budget; dying at 60s made the local
         // lifeboat unusable for delegation payloads. models.yaml
         // settings.local_timeout_ms (default: same as attemptTimeoutMs).
-        const isLocalRoute = modelName === 'macf-local' || modelName === 'macf-cheap';
-        const timeoutMs = isLocalRoute ? (Number(routerSettings().localTimeoutMs) || attemptTimeoutMs) : attemptTimeoutMs;
-        const { text, toolCalls, usage, model: answeredBy } = await attemptOnce({ base, agent, modelName, body, signal, timeoutMs });
+        const timeoutMs = isLocalRoute(modelName) ? effectiveLocalTimeoutMs(routerSettings().localTimeoutMs, attemptTimeoutMs) : attemptTimeoutMs;
+        const attempt = () => attemptOnce({ base, agent, modelName, body, signal, timeoutMs });
+        const { text, toolCalls, usage, model: answeredBy } = localModelGate.isLocalModel(modelName)
+          ? await localModelGate.sharedGate.run(attempt, { modelName })
+          : await attempt();
         if (text || toolCalls.length > 0) {
           breaker.recordSuccess(modelName);
           if (logRouting && modelName !== chain[0]) console.log(`[litellm] fallback engaged: ${chain[0]} -> ${modelName}`);
@@ -486,7 +630,7 @@ async function chatTurnDirect({ systemPrompt, userMessage, messages, maxTokens =
           Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
           'HTTP-Referer': 'https://staynalive.com',
-          'X-Title': 'MACF VM failover',
+          'X-Title': 'Spokbot VM failover',
         },
         httpsAgent: egressAgent,
         proxy: false,
@@ -519,4 +663,4 @@ async function chatTurnDirect({ systemPrompt, userMessage, messages, maxTokens =
   throw new Error(`litellm: VM-direct failover failed [${errors.join('; ').slice(0, 200)}]`);
 }
 
-module.exports = { chat, chatTurn, chatTurnDirect, isConfigured, tunnelProxyUrl, gatewayReachable, _resetGatewayCache };
+module.exports = { chat, chatTurn, chatTurnDirect, isConfigured, tunnelProxyUrl, gatewayReachable, _resetGatewayCache, isLocalRoute, getServedRoutes, filterChainToServedRoutes, _resetServedRoutesCache, MAX_LOCAL_ATTEMPT_MS, effectiveLocalTimeoutMs, localGateStats: () => localModelGate.sharedGate.stats() };

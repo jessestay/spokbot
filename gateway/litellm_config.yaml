@@ -1,9 +1,9 @@
-# litellm_config.yaml -- MACF unified gateway (rebuilt 2026-09-29)
+# litellm_config.yaml -- Spokbot unified gateway (rebuilt 2026-09-29)
 # =============================================================================
 # Self-hosted LiteLLM (OpenAI-compatible) gateway on :4000.
 #
 # DEFAULT ROUTING -- BUDGET-FIRST, STRICT PRIORITY (Jesse's directive, 2026-09-29):
-# This is the DEFAULT out-of-the-box routing for MACF. Zero API budget required:
+# This is the DEFAULT out-of-the-box routing for Spokbot. Zero API budget required:
 # a fresh install with only Ollama works. Tiers are tried in strict order via
 # the fallbacks chain below; the first success wins. Premium/paid paths are
 # the exception, not the rule.
@@ -109,19 +109,33 @@ model_list:
 
   # ---- macf-local-srv: TIER 2 local -- Ollama on THIS server,
   #      qwen2.5:3b-instruct-q4_K_M. 14.8 tok/s measured. Added 2026-10-22. --
+  #      num_ctx 16384 (Phase 1 slice 1, Nov 21, 2026): Ollama's default
+  #      context is 4096, but a directive payload (agent system prompt +
+  #      full native tool schema + directive) is ~4,500 tokens before
+  #      any tool result returns — at 4096 the model never received the
+  #      full prompt and tool calls were impossible (Nov 19-20 soak
+  #      diagnosis, sec.2). 16384 fits the payload plus multi-round
+  #      tool results with headroom. Memory cost: the KV cache grows
+  #      linearly with context — budget roughly 0.5-2 GB extra RAM per
+  #      loaded model at 16k for 3-8B Q4-class models (the soak box
+  #      has 24 GB). Pinned by tests/localContextConfig.test.mjs and
+  #      verified live by tests/localContextLive.test.mjs.
   - model_name: macf-local-srv
     litellm_params:
       model: ollama/qwen2.5:3b-instruct-q4_K_M
       api_base: os.environ/OLLAMA_URL
       timeout: 30
+      num_ctx: 16384
 
   # ---- macf-local-srv-llama: TIER 2 for macf-local -- server Ollama
-  #      llama3.2:3b (keeps model diversity at tier 2). Added 2026-10-22. ----
+  #      llama3.2:3b (keeps model diversity at tier 2). Added 2026-10-22.
+  #      num_ctx: see macf-local-srv above — same directive payloads. ----
   - model_name: macf-local-srv-llama
     litellm_params:
       model: ollama/llama3.2:3b
       api_base: os.environ/OLLAMA_URL
       timeout: 120
+      num_ctx: 16384
 
   # ---- macf-smart: STRICT local-first. Single local deployment; on failure
   #      falls through to macf-smart-free (OpenRouter free), never directly

@@ -94,14 +94,20 @@ describe('US-F1 engine-side scanner', () => {
     ]);
     const state = {};
     const summary = await scanner.scanChannel(state, CH);
-    expect(summary.registered).toBe(1);
+    // US-130 (US-FW-050) supersedes the old "chatter is skipped" rule:
+    // the plain message after the directive now ALSO registers, as
+    // natural intake routed to execPM triage (CH has no configured
+    // default). The directive itself registers exactly as before.
+    expect(summary.registered).toBe(2);
     const rec = await intake.get(`${CH}:100.001`);
     expect(rec).not.toBeNull();
     expect(rec.agentId).toBe('cto');
     expect(rec.status).toBe('registered');
     expect(rec.checkpointRunId).toBe(`directive:${CH}:100.001`);
-    // Watermark covers both handled messages (directive registered,
-    // chatter is a non-directive) — and nothing beyond them.
+    const naturalRec = await intake.get(`${CH}:100.002`);
+    expect(naturalRec).not.toBeNull();
+    expect(naturalRec).toMatchObject({ agentId: 'execPM', kind: 'natural', text: 'just chatter' });
+    // Watermark covers both handled messages — and nothing beyond them.
     expect(state[CH]).toBe('100.002');
   });
 
@@ -133,15 +139,21 @@ describe('US-F1 engine-side scanner', () => {
     expect(parseFloat(state[CH])).toBe(200.001);
   });
 
-  test('F1-c: unroutable targets and non-directives advance without registering', async () => {
+  test('F1-c: unroutable targets advance without registering; plain messages register as natural intake (US-130)', async () => {
     const { scanner, intake } = makeScanner([
       { ts: '300.001', text: '[from: CEO → Nobody] hello' },
       { ts: '300.002', text: 'standup notes, no header' },
     ]);
     const state = {};
     const summary = await scanner.scanChannel(state, CH);
-    expect(summary.registered).toBe(0);
-    expect((await intake.list()).length).toBe(0);
+    // The unroutable header still registers nothing (it dead-letters
+    // as unknown_target). The plain message is US-130 natural intake:
+    // it registers once, routed to execPM triage — it is no longer a
+    // silent non-directive.
+    expect(summary.registered).toBe(1);
+    const list = await intake.list();
+    expect(list.length).toBe(1);
+    expect(list[0]).toMatchObject({ ts: '300.002', agentId: 'execPM', kind: 'natural' });
     expect(state[CH]).toBe('300.002');
   });
 

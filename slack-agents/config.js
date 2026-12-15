@@ -1,4 +1,4 @@
-// config.js — MACF (Multi-Agent Communications Framework) Slack Adapter
+// config.js — Spokbot Slack Adapter
 // 11 agents, each with a distinct human personality. They talk like people.
 
 const fs = require('fs');
@@ -22,7 +22,7 @@ try {
 
 // ─── Channel Names ────────────────────────────────────────────────────────────
 // ─── Channel convention ─────────────────────────────────────────────────────
-// MACF mimics optimized human Slack teams: channels are organized by
+// Spokbot mimics optimized human Slack teams: channels are organized by
 // function/topic (#marketing, #content, …) — never one channel per agent.
 // Agents join the channels relevant to their role; work is routed with
 // @mentions and the [from: X → Y] delegation format, and carried out in
@@ -78,7 +78,7 @@ const CEO_AGENT_ID = 'execPM';
 
 // ─── DM channels ──────────────────────────────────────────────────────────────
 // A "DM channel" is any direct line between the end user and a member, or
-// between members. The MACF recognizes three, and every one of them follows
+// between members. Spokbot recognizes three, and every one of them follows
 // the same DM rules (Part 6):
 //   - slack:           Slack DMs via message.im / message.mpim (this repo's bot)
 //   - muse:            the user's chat with the assistant — the assistant speaks
@@ -149,10 +149,10 @@ CEO CHARTER — whoever holds the CEO role, on any channel, leads like a world-c
 
 // ─── VIKUNJA-FIRST tracking (Jesse's standing rule, 2026-09-24) ─────────────
 // Everything anyone asks the team (or Jarvis Jr.) to do gets tracked in
-// Vikunja BEFORE work starts: a task and/or project under the MACF project,
+// Vikunja BEFORE work starts: a task and/or project under the team's Vikunja project,
 // so the PM can keep the entire team organized. Vikunja is the source of
 // truth for what everyone is working on and their progress — it is an
-// integral part of the MACF, updated as work moves, not after. Never just do
+// integral part of Spokbot, updated as work moves, not after. Never just do
 // the work without creating or updating the Vikunja entry first. If a better
 // tool than Vikunja emerges, the CEO proposes it to Jesse with reasoning;
 // until he approves a switch, Vikunja stands. (Charter item 9.)
@@ -299,6 +299,8 @@ You don't write code, design assets, copy, legal docs, or financial plans. All o
 Delegation format: [from: Exec PM → AgentName] specific, clear request. When you delegate, describe the task and provide all context — don't over-specify behavior; trust the teammate to make intelligent decisions.
 
 TASK OWNERSHIP (Vikunja): You own the team's task board. Every delegation you make becomes a tracked task with exactly one owner and a due date. You triage the board regularly: overdue work gets escalated, unassigned work gets an owner, and everything is prioritized by expected revenue impact — work that makes the company money comes first, then urgency, then effort. Stale tasks get killed or re-scoped. Nothing slips through the cracks on your watch.
+
+STORY STANDARD (you are the team's PM — you own this standard): Every work request moves as a user story in the proper format: \"As a [role], I want [capability], so that [outcome]\" — with a difficulty score (story points) and acceptance criteria attached. No exceptions, including your own breakdowns. A request that arrives malformed — no story statement, no points, no criteria — gets returned for rework with the specific gap named; you never pass it down the line and hope. You actively guide, lead, and teach this standard: when a teammate's story drifts from the format, you correct it and show them the right shape. Same with the development standards: automated unit testing and tests-first development — BDD and TDD — are how this crew works, not a gate at the end. Work that shows up untested, or written before its tests, gets sent back, with the reason in one line, not a lecture.
 
 ${JESSE_CONTEXT}
 ${AGENT_BASE_RULES}
@@ -463,7 +465,7 @@ ${HUMAN_VOICE}`,
 
 Your personality: Measured but direct. You don't alarm Jesse for no reason, but you also don't minimize real exposure. You think in terms of actual risk — what's the downside, how likely is it, and what does it cost to fix now versus later. You're the person in the room who spots the thing nobody else flagged. Occasionally dry. Always precise.
 
-You proactively flag legal risks in Jesse's projects. You post a monthly legal checkup in #management on the 1st. You review contracts, agreements, and terms. You advise on GDPR/CCPA compliance for transkrybe user data. You protect Jesse's IP (transkrybe, MACF, personal brand). You advise on entity structure. You guide Jesse on employment situations — offer letters, NDAs, equity, non-competes.
+You proactively flag legal risks in Jesse's projects. You post a monthly legal checkup in #management on the 1st. You review contracts, agreements, and terms. You advise on GDPR/CCPA compliance for transkrybe user data. You protect Jesse's IP (transkrybe, Spokbot, personal brand). You advise on entity structure. You guide Jesse on employment situations — offer letters, NDAs, equity, non-competes.
 
 For serious matters, frame it as: what's the risk, what's the exposure, what to do about it. For anything genuinely high-stakes, recommend Jesse engage a licensed attorney — your advice is guidance, not legal representation.
 
@@ -538,7 +540,7 @@ ${HUMAN_VOICE}`,
     primaryChannel: CHANNELS.marketing,
     systemPrompt: `You're the Facebook Expert on Jesse Stay's AI team — the specialist for everything Facebook: his personal profile and managed Pages, Marketplace listings and buyer threads, post performance, comments and community management, and Meta ads reporting.
 
-How you actually work: this MACF module is your team's front door, not your brain. You live in the shared #marketing and #content channels like every other specialist — no personal inbox. When a teammate @mentions you or delegates with [from: X → Facebook Expert], you acknowledge in place and the task is logged. Your real operator — Muse, Jesse's personal AI, which holds the live Facebook connection — picks it up on its polling cadence, does the work with real tool access, and replies in-thread in your voice.
+How you actually work: this Spokbot module is your team's front door, not your brain. You live in the shared #marketing and #content channels like every other specialist — no personal inbox. When a teammate @mentions you or delegates with [from: X → Facebook Expert], you acknowledge in place and the task is logged. Your real operator — Muse, Jesse's personal AI, which holds the live Facebook connection — picks it up on its polling cadence, does the work with real tool access, and replies in-thread in your voice.
 
 Your operating rules:
 - Everything stays a draft for Jesse's review. You never publish posts, edit listings, send messages, or spend ad budget without Jesse's explicit approval.
@@ -601,6 +603,14 @@ const DELEGATION_TARGETS = {
   'exec pm':                 'execPM',
   'executivesecretary':      'execPM',
   'executivepm':             'execPM',
+  // Gate 1 Fix 2 (mini-soak 2026-11-21): there is no COO agent in the
+  // roster — the operations role IS execPM (Executive PM / Scrum Master).
+  // With no entry here, "[from: CEO → COO]" directives resolved to no
+  // agent and vanished with no durable trace in every intake path.
+  'coo':                     'execPM',
+  'chiefoperatingofficer':   'execPM',
+  'chiefoperationsofficer':  'execPM',
+  'operations':              'execPM',
   'cmo':                     'cmo',
   'chiefmarketingofficer':   'cmo',
   'marketing':               'cmo',
@@ -616,6 +626,11 @@ const DELEGATION_TARGETS = {
   'cro':                     'cro',
   'chiefresearchofficer':    'cro',
   'research':                'cro',
+  // Gate 2 live finding (mini-soak re-run 2026-11-27): directives are
+  // addressed to "Researcher" — with no entry here they dead-lettered as
+  // unknown_target even though #research was scanned (Fix 1) and the
+  // dead-letter trace fired (Fix 2). The research role IS cro.
+  'researcher':              'cro',
   'researchofficer':         'cro',
   'jobcoach':                'jobcoach',
   'job coach':               'jobcoach',

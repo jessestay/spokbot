@@ -1,13 +1,15 @@
 # Vikunja Rollout Runbook (CEO-owned)
 
 ## Goal
-Every MACF member has their own Vikunja account, can assign and be assigned
+Every Spokbot member has their own Vikunja account, can assign and be assigned
 tasks. Exec PM owns prioritization, organization, coordination, assignment —
 optimizing for revenue. The board is live the moment instance access lands.
 
 ## Prerequisites (from Jesse — already requested, step-by-step in chat)
 1. Vikunja instance URL.
-2. A project named **MACF** (numeric project ID noted).
+2. A project named **Spokbot** (numeric project ID noted). (The live instance's
+   project still carries its pre-rename name, MACF — project 2; renaming it is a
+   tracked migration, not an edit. See US-FW-095.)
 3. 10 users, one per agent:
    `execpm`, `cmo`, `cco`, `cro`, `cfo`, `cto`, `cuxo`, `lawyer`, `jobcoach`, `facebook-expert`
 4. API token(s). **Quick-start (recommended):** ONE token is enough — the

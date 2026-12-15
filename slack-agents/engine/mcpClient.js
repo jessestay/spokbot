@@ -6,6 +6,8 @@
 
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
+const { validateServerConfig, buildTransportSpec } = require('../utils/mcpServerConfig');
 const fs = require('fs');
 const path = require('path');
 
@@ -56,19 +58,44 @@ async function getClient(serverName) {
   }
 
   const env = loadEnv();
-  const config = expandEnv(serverConfig, env);
+  const mergedEnv = { ...process.env, ...env };
 
-  if (!config.command) {
-    throw new Error(`Server ${serverName} has no command configured`);
+  // US-FW-069 / US-149: a server is registered by command (stdio)
+  // OR by url (streamable HTTP), never both, never neither.
+  // Validation errors never contain credential values.
+  const validation = validateServerConfig(serverName, serverConfig);
+  if (!validation.ok) {
+    throw new Error(`Server ${serverName} has an invalid MCP server config: ${validation.errors.join('; ')}`);
   }
 
   console.log(`[mcpClient] connecting to ${serverName}...`);
 
-  const transport = new StdioClientTransport({
-    command: config.command,
-    args: config.args || [],
-    env: { ...process.env, ...config.env }
-  });
+  let transport;
+  if (validation.transport === 'http') {
+    // Build the spec from the RAW config so header ${VAR}
+    // placeholders expand against the environment exactly once;
+    // a missing variable builds no spec (fail closed).
+    const spec = buildTransportSpec(serverConfig, mergedEnv);
+    if (!spec) {
+      throw new Error(`Server ${serverName} could not build an HTTP transport spec (missing header environment variable?)`);
+    }
+    const opts = {};
+    if (spec.headers && Object.keys(spec.headers).length) {
+      opts.requestInit = { headers: spec.headers };
+    }
+    transport = new StreamableHTTPClientTransport(new URL(spec.url), opts);
+  } else {
+    const config = expandEnv(serverConfig, env);
+    const spec = buildTransportSpec(config, mergedEnv);
+    if (!spec) {
+      throw new Error(`Server ${serverName} could not build a stdio transport spec`);
+    }
+    transport = new StdioClientTransport({
+      command: spec.command,
+      args: spec.args || [],
+      env: { ...process.env, ...config.env }
+    });
+  }
 
   const client = new Client(
     { name: 'macf-slack-agent', version: '1.0.0' },

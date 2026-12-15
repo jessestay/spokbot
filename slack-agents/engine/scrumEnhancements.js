@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MACF Scrum Enhancements — the 5 architectural improvements.
+ * Spokbot Scrum Enhancements — the 5 architectural improvements.
  *
  * Jesse (Oct 10, 2026): "Please implement all of this."
  *
@@ -67,7 +67,7 @@ function generateBddDocs() {
   const sourceDir = path.join(__dirname, config.bdd_docs?.source_dir || 'tests');
   const outputPath = path.join(__dirname, '..', config.bdd_docs?.output || 'docs/bdd-specs.md');
 
-  let docs = '# MACF Behavior Specifications\n\n';
+  let docs = '# Spokbot Behavior Specifications\n\n';
   docs += '_Auto-generated from BDD feature files. ';
   docs += 'This is what the system does, in plain English._\n\n';
   docs += `_Generated: ${new Date().toISOString()}_\n\n`;

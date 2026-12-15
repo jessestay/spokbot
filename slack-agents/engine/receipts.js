@@ -64,10 +64,29 @@ function artifactsFor(tool, args, result) {
     let sha = null;
     try { sha = sha256Hex(fs.readFileSync(result.path)); } catch { /* file may race; hash the input */ }
     if (!sha && args && typeof args.content === 'string') sha = sha256Hex(args.content);
-    return [{ kind: 'file', ref: result.path, sha256: sha, bytes: result.size != null ? result.size : (args && args.content ? Buffer.byteLength(args.content) : 0) }];
+    const artifact = { kind: 'file', ref: result.path, sha256: sha, bytes: result.size != null ? result.size : (args && args.content ? Buffer.byteLength(args.content) : 0) };
+    // US-FW-090 / US-170: a WRITE's evidence is what was written, on
+    // the US-153 fileRead precedent — a bounded excerpt (2,000 chars)
+    // so package assembly can judge each leg on its own write-time
+    // content instead of re-reading a possibly shared path later.
+    if (args && typeof args.content === 'string') artifact.excerpt = args.content.slice(0, 2000);
+    return [artifact];
   }
   if (tool === 'urlCheck' && result.httpCode != null) {
     return [{ kind: 'http_check', ref: (args && args.url) || result.url, httpCode: result.httpCode }];
+  }
+  // US-153: a READ's evidence is what was read. Reply grounding can
+  // only judge claims (and obeyed instructions) against evidence
+  // the ledger actually records — a fileRead receipt holding only
+  // {path} leaves the tool_instruction and numbers families blind
+  // in live conditions. Record a BOUNDED excerpt (2,000 chars) of
+  // the returned content: enough to judge, small enough that the
+  // ledger's rotation discipline still holds.
+  if (tool === 'fileRead' && result.ok && typeof result.content === 'string') {
+    return [{ kind: 'file', ref: (args && args.path) || null, excerpt: result.content.slice(0, 2000) }];
+  }
+  if (tool === 'webFetch' && result.ok && typeof result.text === 'string') {
+    return [{ kind: 'web', ref: (args && args.url) || result.url || null, excerpt: result.text.slice(0, 2000) }];
   }
   return [];
 }

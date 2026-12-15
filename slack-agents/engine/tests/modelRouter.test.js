@@ -2,7 +2,7 @@
  * BDD: Model configuration switching
  *
  * Feature: Model selection via configuration
- *   As a MACF operator
+ *   As a Spokbot operator
  *   I want to switch LLM models by editing a config file
  *   So that I can upgrade/downgrade models without code changes
  */

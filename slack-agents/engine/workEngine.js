@@ -1,4 +1,4 @@
-// engine/workEngine.js — MACF 24/7 Work Engine
+// engine/workEngine.js — Spokbot 24/7 Work Engine
 //
 // The team's muscle. An in-process service loop (not a cron, not a scheduled
 // task): the PM leads, the Vikunja board is the backlog, and idle time becomes
@@ -216,7 +216,18 @@ async function pingJesse(items) {
 // execution_timeout error and workTask's existing failure path records
 // the attempt and releases the cycle. Override with
 // MACF_EXECUTION_TIMEOUT_MS.
-const EXECUTION_TIMEOUT_MS = Number(process.env.MACF_EXECUTION_TIMEOUT_MS) || 10 * 60 * 1000;
+//
+// Default raised 600,000 -> 3,600,000 (Phase 1 slice 1, Nov 21, 2026):
+// the Nov 19-20 soak diagnosis showed this envelope was SHORTER than a
+// single local leg budget, so board tasks were guaranteed envelope
+// timeouts whenever the first leg ran long (16 logged). Recalibrated
+// 3,600,000 -> 5,400,000 in slice 2 (same day): the live agent payload
+// measured 8,194 tokens, the local leg budget rose to 900,000ms, and
+// the worst-case rotation total is now 3,840,000ms. The default still
+// strictly exceeds the worst-case rotation total of every shipped
+// model profile — the invariant pinned by
+// engine/tests/budget-invariant.test.js.
+const EXECUTION_TIMEOUT_MS = Number(process.env.MACF_EXECUTION_TIMEOUT_MS) || 5400000;
 
 function withExecutionTimeout(promise, ms, label) {
   const bound = Number(ms) > 0 ? Number(ms) : EXECUTION_TIMEOUT_MS;
