@@ -102,15 +102,24 @@ async function relay(responseText, fromAgentId, visitedAgents = new Set(), chann
       // the poller's milestone path and the assembly both see a
       // failed leg carrying its reason. The execPM sink is exempt:
       // its text is the assembled package, which may quote a leg.
+      // US-FW-159: an instruction echo — an artifact whose content
+      // restates the delegation's own instruction text — gets the
+      // same strike + one re-prompt treatment, with the echo named.
       if (toAgentId !== 'execPM' && result && typeof result === 'object') {
         const { judgeLegResult } = require('../utils/teamPackageAssembly');
         let judgement = judgeLegResult(
           { agentId: toAgentId, result, taskText: msgBody },
           { taskText: msgBody }
         );
-        if (!judgement.complete && judgement.reason === 'fabricated_fetch_failure') {
-          console.log(`[delegation] ${toAgentId} claimed a fetch failure for ${judgement.url} — a URL never supplied in the delegation and never fetched; claim struck, re-prompting once (US-FW-158)`);
-          const correction = `\n\n[Correction from the relay: your previous answer claimed a fetch failure for ${judgement.url}. That URL was not supplied in this delegation and you never fetched it, so the claim is struck. Do the actual work of this delegation now — use your tools where the task requires them, produce the deliverable the task names, and report only failures you actually attempted and can evidence.]`;
+        if (!judgement.complete && (judgement.reason === 'fabricated_fetch_failure' || judgement.reason === 'instruction_echo')) {
+          let correction;
+          if (judgement.reason === 'fabricated_fetch_failure') {
+            console.log(`[delegation] ${toAgentId} claimed a fetch failure for ${judgement.url} — a URL never supplied in the delegation and never fetched; claim struck, re-prompting once (US-FW-158)`);
+            correction = `\n\n[Correction from the relay: your previous answer claimed a fetch failure for ${judgement.url}. That URL was not supplied in this delegation and you never fetched it, so the claim is struck. Do the actual work of this delegation now — use your tools where the task requires them, produce the deliverable the task names, and report only failures you actually attempted and can evidence.]`;
+          } else {
+            console.log(`[delegation] ${toAgentId} artifact restated the delegation's own instruction text ("${judgement.snippet}") instead of producing the deliverable — instruction echo struck, re-prompting once (US-FW-159)`);
+            correction = `\n\n[Correction from the relay: your artifact restated this delegation's own instruction text ("${judgement.snippet}") instead of producing the deliverable — an instruction echo, and it is struck. Do the actual work of this delegation now: produce the deliverable the task names as new content of your own, and write that content to the file the task names.]`;
+          }
           result = await runWithLegEvidenceRequired(
             classifyLegEvidenceRequired(msgBody),
             () => _agentModules[toAgentId].handleDelegation(fullMsg + correction, new Set(newVisited), channelId)
