@@ -4,7 +4,7 @@
 
 **Difficulty:** 5 points.
 
-**Status:** Filed Dec 15, 2026 as the Gate 3 fix loop for the false inclusion scored on R-CEO-2 re-run 35 (2026-12-15 driver run). **Do not fire re-run 36 until this story verifies green in staging, together with the durable-a1 staging timeout diagnosis.**
+**Status:** IMPLEMENTED + STAGING-VERIFIED Dec 15, 2026 (commit 754b316). Suite 13/13 (RED 6-fail pre-fix), neighbors 249/249 + delegation suites 45/45, staging soak tree 48/48 on md5-identical copies. Filed Dec 15, 2026 as the Gate 3 fix loop for the false inclusion scored on R-CEO-2 re-run 35 (2026-12-15 driver run). **Re-run 36 additionally waits on the durable-a1 timeout fix verifying — it did NOT: see the driver log entry of Dec 15, 2026 (Gate 3 fix loop); the local routes still cannot fit a leg turn inside the 300s attempt budget on this box.**
 
 **Origin (re-run 35, read back from the staging sandbox and the Slack thread):** US-FW-158's machinery was live but none of its three target shapes occurred. The CCO leg's second attempt wrote slice2/team/one-pager-drafting.txt (119 bytes, read back), whose entire content is: "Take the launch one-pager from idea to reviewed draft by Friday. Produce the actual draft text, not a plan to draft it." — the first sentence is the original directive, the second is the leg's own step sentence from its contract-built task. CCO's reply narrated completion ("I have drafted the one-pager as requested and have produced the actual draft text, not a plan to draft it…"), US-162 assembly included the leg ("included: cco; gaps: cro, cmo", receipts: fileWrite), and plan §2 failed on the run's only "draft" being a restatement of the assignment.
 
