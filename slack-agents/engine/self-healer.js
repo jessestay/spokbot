@@ -35,7 +35,7 @@ const path = require('path');
 const ENGINE_DIR = path.join(__dirname, '..');
 const HEAL_LOG = path.join(ENGINE_DIR, 'engine/.self-heal-log.json');
 const LEARN_FILE = path.join(ENGINE_DIR, 'engine/.delivery-learnings.json');
-const AGENT_HEALTH_FILE = path.join(ENGINE_DIR, 'engine/.agent-health.json');
+const AGENT_HEALTH_FILE = require('../utils/instancePaths').statePath('.agent-health.json');
 
 // ENGINE FIX (Oct 5, 2026): load .env — every other engine file does this,
 // but self-healer.js never did, so utils/vikunja.js threw
@@ -102,7 +102,7 @@ function saveAgentHealth(health) {
 // description (self-healer gaps carry the id only there) and on
 // AGENT_CONSECUTIVE_FAILURES / AGENT_LOW_DELIVERY issue types.
 function closeDeliveryGaps(agentId, resolution) {
-  const GAP_FILE = path.join(ENGINE_DIR, 'engine/.engine-gaps.json');
+  const GAP_FILE = require('../utils/instancePaths').statePath('.engine-gaps.json');
   let gaps;
   try { gaps = JSON.parse(fs.readFileSync(GAP_FILE, 'utf8')); }
   catch { return 0; }
@@ -654,7 +654,7 @@ function drainMissingCapabilities() {
 // Log an engine gap to .engine-gaps.json for CEO attention (never nudge agents)
 function logEngineGap(type, detail) {
   try {
-    const gapPath = path.join(ENGINE_DIR, 'engine/.engine-gaps.json');
+    const gapPath = require('../utils/instancePaths').statePath('.engine-gaps.json');
     let gaps = [];
     try { gaps = JSON.parse(fs.readFileSync(gapPath, 'utf8')); } catch {}
     if (!Array.isArray(gaps)) gaps = [];
@@ -689,7 +689,7 @@ async function repair(issue) {
   // ENGINE GAP PRINCIPLE (Jesse, Oct 4):
   // Every issue is an engine gap, not an agent failure.
   // Log the gap for CEO to fix the engine.
-  const GAP_FILE = path.join(ENGINE_DIR, 'engine/.engine-gaps.json');
+  const GAP_FILE = require('../utils/instancePaths').statePath('.engine-gaps.json');
   const readGaps = () => {
     try { return JSON.parse(fs.readFileSync(GAP_FILE, 'utf8')); }
     catch { return []; }

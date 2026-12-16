@@ -162,6 +162,17 @@ shipping the framework defaults. A deployed tree missing its
 than silently running on defaults. See `hands/ARCHITECTURE.md` and
 `hands/INVENTORY.md` for the server-by-server details.
 
+**Testing in the framework checkout:** this checkout deliberately
+ships NO live `hands/grants.json` (US-FW-001 AC6: no live config in
+the source tree). The MCP connectivity suites
+(`slack-agents/engine/tests/mcp/`) resolve the operator's real grants
+file instead of a copy: `MACF_GRANTS_PATH` wins, then
+`SPOKBOT_INSTANCE_DIR`, then discovery of the sibling `macf` instance
+tree beside this checkout. Never copy a live `grants.json` into this
+tree to make the suites pass, and never point grants at bare binary
+names on PATH — server commands use absolute paths under the instance
+tree that owns the file. See `hands/README.md`.
+
 ---
 
 ## 6. Model Routing

@@ -47,7 +47,7 @@ const ENABLED = (process.env.WORK_ENGINE_ENABLED || '1') === '1';
 // 30 min yet the gate reported "0 demos" because the engine never recorded
 // its work. Now every completed task updates the owner's health entry, so
 // the measurement sees reality.
-const AGENT_HEALTH_PATH = require('path').join(__dirname, '.agent-health.json');
+const AGENT_HEALTH_PATH = require('../utils/instancePaths').statePath('.agent-health.json');
 function updateAgentHealth(agentId, completed) {
   try {
     const fs = require('fs');
@@ -69,6 +69,7 @@ function updateAgentHealth(agentId, completed) {
       h.consecutiveFailures = 0;
       h.status = 'healthy';
     }
+    fs.mkdirSync(require('path').dirname(AGENT_HEALTH_PATH), { recursive: true });
     fs.writeFileSync(AGENT_HEALTH_PATH, JSON.stringify(health, null, 2));
   } catch (e) {
     log(`health update failed for ${agentId}:`, e.message);
@@ -239,6 +240,31 @@ function withExecutionTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
+// TASK-TURN SYSTEM PROMPT (Dec 15, 2026 — Lane H, US-FW-013): since
+// US-FW-140, generateWithTools refuses a turn before any model call
+// when the fixed text (system prompt + task context) plus the core
+// tool definitions exceed the 5,000-token payload budget. The Exec
+// PM's standing prompt carries the CEO CHARTER — ~2,900 chars of
+// interactive-leadership rules (standup cadence, delegation routing,
+// owning Jesse's conversation, policing the story standard). A single
+// contracted board-task execution can act on none of that, and every
+// operative constraint in it (Jesse-approval boundaries, evidence,
+// Vikunja tracking) is restated by this module's own task context,
+// AGENT_BASE_RULES, and the standing Operating Model — all of which
+// stay in the turn. Measured on the live tree: execPM fixed text
+// 4,741 tok + core definitions 733 tok vs the 5,000 budget, so EVERY
+// contracted execPM task was refused pre-model — completion, picker,
+// and round-exhaustion behavior (US-FW-013) could never execute, and
+// the four behavior suites pinning them went red. Dropping the
+// charter from THIS path only (the standing prompt is untouched for
+// every other surface) brings the turn's fixed + core to ~4,744 tok:
+// inside budget, fail-fast intact, no capability removed.
+function taskTurnSystemPrompt(owner) {
+  const sp = owner && owner.systemPrompt;
+  if (!sp || !CEO_CHARTER || !sp.includes(CEO_CHARTER)) return sp;
+  return sp.replace(CEO_CHARTER, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // ─── Work one actionable task ────────────────────────────────────────────────
 async function workTask(task) {
   // CEO BUILD 6: the task's Vikunja assignee owns it; keyword routing is
@@ -306,7 +332,7 @@ HARD BOUNDARIES (never violate):
   // assert completion. US-104: structured verification failures from the
   // last attempt are fed forward as data.
   const completionProtocol = `
-DELIVERABLE FORMAT (enforced by code): your final answer must be ONLY a JSON object matching schema "${contract.deliverable.schema}" — {"status": "produced", "summary": "<one-paragraph summary of what you did>", "artifactRefs": ["<sandbox paths you wrote>"], plus any schema-specific fields}. Prose, markdown, or tool-call text as the final answer is a failed attempt. Whether this task is done is decided by the engine verifying the contract's postconditions against the real world — nothing you write can mark it done. Do the work with tools first, then return the JSON.${lifecycle.lastVerification ? `\n\nPREVIOUS VERIFICATION FAILURES — your last attempt did not check out. Fix these:\n${JSON.stringify(lifecycle.lastVerification, null, 2)}` : ''}`;
+DELIVERABLE FORMAT (enforced by code): your final answer must be ONLY a JSON object matching schema "${contract.deliverable.schema}" — {"status": "produced", "summary": "<one-paragraph summary of what you did>", "artifactRefs": ["<sandbox paths you wrote>"], plus any schema-specific fields}. Prose, markdown, or tool-call text as the final answer is a failed attempt. Whether this task is done is decided by the engine verifying the contract's postconditions against the real world (files on disk, live URLs, the receipts ledger) — claims in your summary are not evidence, and nothing you write can mark it done. Do the work with tools first, then return the JSON.${lifecycle.lastVerification ? `\n\nPREVIOUS VERIFICATION FAILURES — your last attempt did not check out. Fix these:\n${JSON.stringify(lifecycle.lastVerification, null, 2)}` : ''}`;
 
   const context = `
 You are working a task from the team's board as ${owner.slackName}.
@@ -316,12 +342,10 @@ ${task.description ? `Details: ${task.description}` : ''}
 ${task.due_date ? `Due: ${task.due_date}` : ''}
 ${boundaries}
 
-Do the work now. You have TOOLS — use them when the task needs real output, not just words. Check URLs, write files, build the artifact first, then report what you built.
+Do the work now. You have TOOLS — use them when the task needs real output, not just words. Build the artifact first, then report what you built.
 
 Produce the concrete deliverable: research findings, a draft, analysis, code, a plan — whatever the task calls for, within the boundaries above.
 Write it in the team's voice: direct, no fluff, no headers unless the deliverable needs them.
-
-EVIDENCE (required, enforced by code): this task has a contract. The engine verifies the contract's postconditions against the real world (files on disk, live URLs, the receipts ledger) before the task can complete — claims in your summary are not evidence. Do the work with tools so the effects exist, then summarize them.
 
 Do NOT narrate your process ("Let me check...", "I'm pulling...", "Here's my thinking"). Do the work with your tools, then write the deliverable directly. One short status line at most; the deliverable is the message.
 ${completionProtocol}

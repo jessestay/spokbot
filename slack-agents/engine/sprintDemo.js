@@ -32,7 +32,7 @@ const path = require('path');
 
 const STATE_PATH = path.join(__dirname, '.sprint-demo-state.json');
 const LEARN_PATH = path.join(__dirname, '.delivery-learnings.json');
-const GAP_PATH = path.join(__dirname, '.engine-gaps.json');
+const GAP_PATH = require('../utils/instancePaths').statePath('.engine-gaps.json');
 
 // Demo evidence patterns (same as directivePoll.js evidence gate)
 function hasDemoEvidence(text) {

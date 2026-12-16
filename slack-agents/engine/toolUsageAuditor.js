@@ -40,7 +40,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ENGINE_DIR = __dirname;
-const GAP_FILE = path.join(ENGINE_DIR, '.engine-gaps.json');
+const GAP_FILE = require('../utils/instancePaths').statePath('.engine-gaps.json');
 
 // agentTools computes its SANDBOX from the *calling process's* HOME, so
 // cover the running user's home sandbox plus the instance tree's own

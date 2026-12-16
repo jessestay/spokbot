@@ -11,7 +11,8 @@
 //   routeMissingCapability(signalId, {queuePath}) -> routed signal (route: ['execPM','CEO'])
 //   pendingSignals({queuePath}) -> unrouted signals
 //
-// Default queue: engine/.missing-capabilities.json (sibling of .engine-gaps.json).
+// Default queue: .missing-capabilities.json in the instance state dir
+// (sibling of .engine-gaps.json; instancePaths, US-FW-001).
 
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +21,7 @@ const crypto = require('crypto');
 const ROUTE = ['execPM', 'CEO']; // PM first, CEO is the backstop. Never nudge the agent; fix the mechanism.
 
 function defaultQueuePath() {
-  return path.join(__dirname, '.missing-capabilities.json');
+  return require('../utils/instancePaths').statePath('.missing-capabilities.json');
 }
 
 function readQueue(queuePath) {

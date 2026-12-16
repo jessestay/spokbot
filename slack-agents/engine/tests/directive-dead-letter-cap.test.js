@@ -42,9 +42,9 @@ delete process.env.VIKUNJA_TOKEN;
 
 jest.mock('../collaboration', () => ({ suggestCollaboration: async () => {} }));
 
-// updateAgentHealth writes engine/.agent-health.json (hardcoded path).
+// updateAgentHealth writes .state/.agent-health.json (instancePaths state dir).
 // Snapshot and restore so the suite leaves the tree as it found it.
-const HEALTH_PATH = path.join(__dirname, '..', '.agent-health.json');
+const HEALTH_PATH = path.join(__dirname, '..', '..', '.state', '.agent-health.json');
 let priorHealth = null;
 beforeAll(() => { try { priorHealth = fs.readFileSync(HEALTH_PATH, 'utf8'); } catch {} });
 afterAll(() => {

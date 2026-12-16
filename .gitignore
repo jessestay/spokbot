@@ -1,5 +1,9 @@
 node_modules/
 *.log
+# Runtime state dotfiles are instance state, never tree content (the
+# same rule the macf instance tree carries). US-FW-001 AC6 scans the
+# tree for these; the gitignore keeps them out of commits as well.
+slack-agents/engine/.*.json
 .state/
 .playwright-browsers/
 *.env

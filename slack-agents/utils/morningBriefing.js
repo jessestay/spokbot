@@ -149,9 +149,8 @@ async function gatherMorningBriefingSources() {
   try {
     const fs = require('fs');
     const path = require('path');
-    const engineDir = path.join(__dirname, '..', 'engine');
     const readJson = (name, fallback) => {
-      try { return JSON.parse(fs.readFileSync(path.join(engineDir, name), 'utf8')); } catch { return fallback; }
+      try { return JSON.parse(fs.readFileSync(require('./instancePaths').statePath(name), 'utf8')); } catch { return fallback; }
     };
     const { buildStandup, loadConfig } = require('../engine/standup');
     const data = buildStandup(readJson('.agent-health.json', {}), readJson('.engine-gaps.json', []), loadConfig());

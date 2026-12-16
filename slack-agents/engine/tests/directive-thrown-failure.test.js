@@ -87,7 +87,7 @@ jest.mock('../../utils/github', () => ({
   getRecentlyMergedPRs: jest.fn(async () => []),
 }));
 
-const HEALTH_PATH = path.join(__dirname, '..', '.agent-health.json');
+const HEALTH_PATH = path.join(__dirname, '..', '..', '.state', '.agent-health.json');
 let priorHealth = null;
 beforeAll(() => { try { priorHealth = fs.readFileSync(HEALTH_PATH, 'utf8'); } catch {} });
 afterAll(() => {

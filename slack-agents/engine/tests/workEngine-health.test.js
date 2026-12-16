@@ -32,7 +32,7 @@ describe('workEngine agent health sync', () => {
     // Redirect the health file to a temp dir so we never touch the real one.
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'we-health-'));
     healthPath = path.join(tmpDir, '.agent-health.json');
-    realPath = path.join(__dirname, '..', '.agent-health.json');
+    realPath = path.join(__dirname, '..', '..', '.state', '.agent-health.json');
 
     jest.resetModules();
     // Patch the module's AGENT_HEALTH_PATH by pre-creating the real path

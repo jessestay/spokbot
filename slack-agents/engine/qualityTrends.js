@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 
 const LEARN_PATH = path.join(__dirname, '.delivery-learnings.json');
-const GAP_PATH = path.join(__dirname, '.engine-gaps.json');
+const GAP_PATH = require('../utils/instancePaths').statePath('.engine-gaps.json');
 const TREND_PATH = path.join(__dirname, '.quality-trends.json');
 
 function logGap(gap) {

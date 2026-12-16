@@ -3,7 +3,8 @@
 /**
  * Shared engine-gap logger (Oct 12, 2026 — CEO mechanism repair).
  *
- * Engine gaps live in engine/.engine-gaps.json and are the CEO-visible
+ * Engine gaps live in the instance state dir (.engine-gaps.json via
+ * instancePaths, US-FW-001) and are the CEO-visible
  * incident store the self-healer already writes to. Until now the only
  * writer was a private copy inside self-healer.js, so other components
  * (directivePoll, the LLM canary) had nowhere to raise an alarm — the
@@ -22,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 
 const GAPS_PATH = process.env.MACF_GAPS_PATH
-  || path.join(__dirname, '.engine-gaps.json');
+  || require('../utils/instancePaths').statePath('.engine-gaps.json');
 
 const DEDUPE_WINDOW_MS = 24 * 3600 * 1000;
 
