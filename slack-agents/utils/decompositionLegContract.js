@@ -69,7 +69,19 @@ function stripQuotedSegments(text) {
 }
 
 function classifyLegEvidenceRequired(text) {
-  return LEG_ACTION_RE.test(stripQuotedSegments(text));
+  const stripped = stripQuotedSegments(text);
+  if (LEG_ACTION_RE.test(stripped)) return true;
+  // US-FW-158: a leg whose own text carries a tool-backed step —
+  // every contract-built leg task, whose appended instruction makes
+  // the fileWrite a required step — is an action leg for evidence
+  // purposes, whatever words its prose ask uses. Re-run 34's CMO
+  // leg classified false for the deliverable "one-pager" (no
+  // action-list word anywhere in its built task) and finalized on
+  // the local route as a memory answer instead of writing its
+  // file. The classification stays the leg's own: quoted segments
+  // are stripped first, and a prose-only task with no tool-backed
+  // step still classifies false (DL-d / DL-e stand).
+  return legHasToolBackedStep(stripped);
 }
 
 function toolResultSucceeded(entry) {

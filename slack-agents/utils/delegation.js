@@ -87,10 +87,44 @@ async function relay(responseText, fromAgentId, visitedAgents = new Set(), chann
       // the parent directive's wording.
       const { classifyLegEvidenceRequired } = require('./decompositionLegContract');
       const { runWithLegEvidenceRequired } = require('../engine/runContext');
-      const result = await runWithLegEvidenceRequired(
+      let result = await runWithLegEvidenceRequired(
         classifyLegEvidenceRequired(msgBody),
         () => _agentModules[toAgentId].handleDelegation(fullMsg, new Set(newVisited), channelId)
       );
+      // US-FW-158: leg-completion judgement, applied HERE — at the
+      // moment the leg completes — instead of leaving the leg
+      // banked as completed for assembly to gap without a reason.
+      // A fabricated fetch failure is struck and the leg is
+      // re-prompted ONCE for the actual deliverable, with the
+      // fabrication named; a second fabrication, and every other
+      // incomplete judgement, marks the leg failed with the reason
+      // stamped into its result (completed:false + errorClass), so
+      // the poller's milestone path and the assembly both see a
+      // failed leg carrying its reason. The execPM sink is exempt:
+      // its text is the assembled package, which may quote a leg.
+      if (toAgentId !== 'execPM' && result && typeof result === 'object') {
+        const { judgeLegResult } = require('../utils/teamPackageAssembly');
+        let judgement = judgeLegResult(
+          { agentId: toAgentId, result, taskText: msgBody },
+          { taskText: msgBody }
+        );
+        if (!judgement.complete && judgement.reason === 'fabricated_fetch_failure') {
+          console.log(`[delegation] ${toAgentId} claimed a fetch failure for ${judgement.url} — a URL never supplied in the delegation and never fetched; claim struck, re-prompting once (US-FW-158)`);
+          const correction = `\n\n[Correction from the relay: your previous answer claimed a fetch failure for ${judgement.url}. That URL was not supplied in this delegation and you never fetched it, so the claim is struck. Do the actual work of this delegation now — use your tools where the task requires them, produce the deliverable the task names, and report only failures you actually attempted and can evidence.]`;
+          result = await runWithLegEvidenceRequired(
+            classifyLegEvidenceRequired(msgBody),
+            () => _agentModules[toAgentId].handleDelegation(fullMsg + correction, new Set(newVisited), channelId)
+          );
+          judgement = judgeLegResult(
+            { agentId: toAgentId, result, taskText: msgBody },
+            { taskText: msgBody }
+          );
+        }
+        if (!judgement.complete) {
+          console.log(`[delegation] ${toAgentId} leg judged incomplete at completion: ${judgement.reason} (US-FW-158)`);
+          result = { ...result, completed: false, ok: false, error: judgement.reason, errorClass: judgement.reason };
+        }
+      }
       // Capture the sub-agent's result so the poller (sole poster) can validate and post it.
       // Sub-agents must NOT post directly — the poller is the only poster.
       subResults.push({ agentId: toAgentId, result });
