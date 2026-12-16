@@ -58,6 +58,12 @@ const HISTORICAL_LINE_PATTERNS = [
   /should be part of the MACF/, // vikunja-supervision.test.js: the same quote, wrapped
   /Check MACF project \(2\)/, // sprintDemo: the Vikunja project name, as quoted
   /\(MACF\), missing project 16 \(Revenue Sprint\)/, // sprintDemo.test.js: incident record
+  /home is the MACF operations tree/, // COVERAGE-MAP: the legacy operations tree keeps its on-disk name; the guard story lives in that tree's own store
+  /\| US-FW-095 \| Retire the MACF name/, // COVERAGE-MAP row for the migration itself: names the retired name by design, like the story doc in SELF_FILES
+  /still carries the retired MACF name/, // fixture US-175 title: the migration story's own registry entry names what it retires
+  /classified Class B identifier from the inventory above/, // fixture US-175 AC1: the guard's own criterion, carried in the registry
+  /only then is the MACF fallback removed/, // fixture US-175 env-class criterion: the migration's own record
+  /only remaining MACF\/macf occurrences in the tree are the recorded historical exceptions/, // fixture US-175 AC9: the guard's own end-state criterion
 ];
 
 // Class B line shapes (US-FW-095 inventory classes 1-8): the
@@ -76,6 +82,7 @@ const CLASS_B_LINE_PATTERNS = [
 // path or session token carrying macf with a separator (5, 7).
 const CLASS_B_TOKEN_PATTERNS = [
   /MACF_[A-Z0-9_]+/g,
+  /\bMACF[A-Z][A-Z0-9_]*\b/g, // the concatenated env-var spelling (MACFSTATEDIR in the US-175 criteria, class 1)
   /MACF_<[^>]+>[A-Z0-9_]*/g, // MACF_<ROLE>_ROLE_TOKEN template form
   /MACF_\$\{[^}]+\}[A-Z0-9_]*/g, // MACF_${role}_ROLE_TOKEN template form
   /MACF_\*/g, // the MACF_* family, referenced as a family

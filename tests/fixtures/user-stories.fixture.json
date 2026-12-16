@@ -232,7 +232,7 @@
     },
     {
       "id": "US-110",
-      "title": "As a business owner, I want the weekly content batch produced by the MACF team on the team's own schedule, so that Monday's drafts are the team's work and blockers surface the same day",
+      "title": "As a business owner, I want the weekly content batch produced by the Spokbot team on the team's own schedule, so that Monday's drafts are the team's work and blockers surface the same day",
       "story_points": 5,
       "acceptance_criteria": [
         "Given Monday 07:21 America/Denver, When the team content-batch timer fires, Then a directive is registered to the CCO, and a batch JSON exists in the agent sandbox and is posted to #content with no CEO authorship",
@@ -259,7 +259,7 @@
     },
     {
       "id": "US-111",
-      "title": "As Jesse (investor/chairman), I want the MACF team to submit job applications itself through its own browser execution seat, so that submissions do not depend on the CEO's personal browser.",
+      "title": "As Jesse (investor/chairman), I want the Spokbot team to submit job applications itself through its own browser execution seat, so that submissions do not depend on the CEO's personal browser.",
       "story_points": 13,
       "acceptance_criteria": [
         "Given a resume_ready candidate and a banked answer for every form question, When the submit timer runs, Then a submission is recorded in applications.jsonl with a portal confirmation reference and no CEO browser involved.",
@@ -3427,6 +3427,63 @@
       ],
       "tdd_tests": [
         "engine/tests/package-planned-write-framing-leg.test.js"
+      ],
+      "status": "in-progress",
+      "sprint_id": null,
+      "created_at": "2026-12-15T00:00:00.000Z",
+      "definition_of_done": {
+        "tests_pass": "All automated tests pass (BDD + TDD)",
+        "demo_link_works": "Demo artifact has a working clickable link",
+        "jesse_approved": "Jesse has approved the demo",
+        "no_regressions": "No existing functionality broken",
+        "documented": "Changes documented where applicable"
+      }
+    },
+    {
+      "id": "US-218",
+      "title": "As a Spokbot user waiting on a team deliverable, I want a delegated leg whose system prompt and context alone already exceed the tool-payload budget to be refused before any model call with a classified payload-over-budget failure, so that a leg that cannot possibly complete on the local model fails in seconds and is reported as a gap instead of silently burning two 300-second route timeouts and producing no artifact at all.",
+      "story_points": 5,
+      "acceptance_criteria": [
+        "Given a toolbox and fixed text (system prompt plus context) whose estimated tokens plus the core tool definitions exceed the payload budget, When createToolShaping in utils/toolBudget.js shapes the attachment, Then the returned shaping reports overBudget: true and exposes the fixed-token count as fixedTokens, so the caller can act on the over-budget state instead of discovering it only in a log line.",
+        "Given the same over-budget shaping, When generateWithTools in utils/anthropic.js prepares the turn, Then it does not call the model at all and returns a failure with error class payload_over_budget (the classified-failure contract the delegation layer already honors), instead of sending a payload whose shaped estimate is above budget.",
+        "Given a toolbox whose full attachment exceeds the budget but whose fixed text plus core definitions fit, When shaping runs, Then the shaping reports overBudget: false, its estimate is at or under budget, and the turn proceeds shaped exactly as before (no regression to the US-FW-038 shaping contract).",
+        "Given a toolbox whose full attachment fits the budget, When shaping runs, Then it returns null (full mode) exactly as before.",
+        "Given a CMO-shaped or CCO-shaped delegation payload of the re-run 32 kind (fixed text enlarged by expert-lens context and memory injection, shaped estimate above budget), When the leg is invoked, Then it completes its failure handling in seconds — no model-route timeout is consumed — and the delegation surfaces as a failed leg the Exec PM package can report as a gap with the payload-over-budget reason."
+      ],
+      "bdd_tests": [
+        "engine/features/us-218-leg-payload-over-budget.feature"
+      ],
+      "tdd_tests": [
+        "engine/tests/tool-budget-over-budget.test.js"
+      ],
+      "status": "in-progress",
+      "sprint_id": null,
+      "created_at": "2026-12-15T00:00:00.000Z",
+      "definition_of_done": {
+        "tests_pass": "All automated tests pass (BDD + TDD)",
+        "demo_link_works": "Demo artifact has a working clickable link",
+        "jesse_approved": "Jesse has approved the demo",
+        "no_regressions": "No existing functionality broken",
+        "documented": "Changes documented where applicable"
+      }
+    },
+    {
+      "id": "US-219",
+      "title": "As a Spokbot user waiting on a team deliverable, I want a CMO or CCO delegation leg whose assembled fixed context (system prompt, expert-lens block, memory injection, and core tool definitions) fits inside the tool-payload budget, so that the leg is admitted to the model and can produce its artifact instead of being refused before any model call.",
+      "story_points": 8,
+      "acceptance_criteria": [
+        "Given the real CMO system prompt from config.js (standing Operating Model included, unedited), a delegation context carrying the real expert-lens block from utils/expertLens.js, a memory block, and the real native toolbox enlarged with MCP-shaped tools, When createToolShaping in utils/toolBudget.js shapes the turn, Then the shaping reports overBudget: false — the fixed text plus core definitions fit the 5,000-token budget.",
+        "Given the same realistic CMO fixture, When shaping runs, Then the shaped estimate is at or under the 5,000-token budget, so the turn proceeds to the model shaped instead of being refused with payload_over_budget.",
+        "Given the three real team-skill files (Jesse's voice, brand ambassador, TJ Robertson process), When loadContentLenses() builds the expert-lens block, Then the block is at most 1,900 characters and still carries all three named sections with substantive guidance in each — condensation, not removal.",
+        "Given the CMO and CCO entries in config.js, When their system prompts are read with the standing Operating Model appended exactly as today, Then each prompt is at most 13,600 characters and still contains the full Operating Model text verbatim — the reduction comes from the agents' own duplicated per-lens summary paragraphs, never from Jesse's standing orders.",
+        "Given the core tool subset (the seven CORE_TOOLS plus the loadToolSchema meta-tool) from the real native registry, When the subset is serialized, Then it is at most 2,600 characters with every core tool still present and callable — definitions tightened, no capability removed.",
+        "Given a CRO-shaped delegation fixture (no expert-lens block), When shaping runs, Then it fits and proceeds exactly as before, and the US-FW-038 and US-FW-140 suites stay green — no agent that fits today is pushed out by this change."
+      ],
+      "bdd_tests": [
+        "engine/features/us-219-content-leg-fixed-context-fit.feature"
+      ],
+      "tdd_tests": [
+        "engine/tests/tool-budget-fixed-context-fit.test.js"
       ],
       "status": "in-progress",
       "sprint_id": null,
