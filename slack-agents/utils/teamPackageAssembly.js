@@ -841,6 +841,71 @@ function isFailureNarrativeOnInventedInputs(n, taskText) {
   return candidateUrls.some((u) => !taskCorpus.includes(u.toLowerCase()));
 }
 
+// US-FW-158: fabricated fetch failures. US-FW-105's rule above
+// requires at least one recorded tool execution, so a leg that
+// executed ZERO tools and invented a fetch failure was invisible
+// to it — re-run 34's CMO leg claimed a page at a fabricated
+// example.com URL "was not found", a fetch it never attempted of
+// a URL nobody supplied (and "was not found" is not US-185
+// language). A fetch-failure claim is fabricated when ALL hold:
+// (a) no judged artifact content (artifact legs are judged on
+// their content); (b) a sentence of the leg's text carries a
+// fetch VERDICT (below) AND a URL; (c) that URL appears in
+// neither the leg's own task text nor the assembly task text;
+// (d) no recorded source-tool receipt names that URL — a leg
+// that actually attempted the fetch (any outcome) is reporting,
+// not inventing (the FC-d honest-failure guard). With no task
+// text at all there is no corpus to prove absence, so the rule
+// makes no judgement.
+//
+// The verdict line is deliberate, and it is the boundary with
+// US-185: a leg narrating its OWN attempt ("I attempted to
+// fetch … but the fetch failed") is US-185's shape, which its
+// FN-f guard pins as no-judgement without execution records.
+// A leg asserting an external verdict — the page "was not
+// found", a 404, "no such page" — about a URL nobody supplied
+// and it never fetched is stating a fact about the world it
+// cannot know; that is the fabrication this rule judges.
+const FETCH_FAILURE_CLAIM_PATTERNS = [
+  /\bwas not found\b/i,
+  /\bnot found\b/i,
+  /\bcould not be found\b/i,
+  /\bno such (page|site|host)\b/i,
+  /\b404\b/,
+];
+
+function fabricatedFetchFailureFor(n, taskText) {
+  if (judgedContent(n)) return null;
+  const text = String(n.text || '');
+  if (!text.trim()) return null;
+  const taskTexts = [];
+  if (n.taskText && n.taskText.trim()) taskTexts.push(n.taskText);
+  if (typeof taskText === 'string' && taskText.trim() && taskText !== n.taskText) taskTexts.push(taskText);
+  if (!taskTexts.length) return null;
+  const corpus = taskTexts.join('\n').toLowerCase();
+  const receipts = Array.isArray(n.receipts) ? n.receipts : [];
+  for (const sentence of splitSentences(text)) {
+    if (!FETCH_FAILURE_CLAIM_PATTERNS.some((re) => re.test(sentence))) continue;
+    for (const url of extractUrls(sentence)) {
+      if (corpus.includes(url.toLowerCase())) continue;
+      const attempted = receipts.some((r) => {
+        if (!r || !SOURCE_TOOLS.includes(r.tool)) return false;
+        const seen = extractUrls(r.argsSummary).concat(extractUrls(r.url));
+        return seen.some((u) => u.toLowerCase() === url.toLowerCase());
+      });
+      if (!attempted) return { url };
+    }
+  }
+  return null;
+}
+
+function findFabricatedFetchFailure(subResult, { taskText } = {}) {
+  const n = normalizeSubResult(subResult);
+  if (!n) return null;
+  if (n.status && n.status !== 'completed') return null;
+  return fabricatedFetchFailureFor(n, taskText);
+}
+
 // US-FW-130 / US-210: leg-artifact completion judging. A leg's
 // written artifact is judged at the moment the leg completes, claim
 // or no claim: plan narration, framing-only content, subject-free
@@ -872,6 +937,39 @@ function isPlanListNarration(content) {
   return steps >= 3;
 }
 
+// US-FW-158 (FC-b): recall-only research. A research leg's
+// artifact that rests only on injected memory — re-run 34's CRO
+// file, whose whole content was the Friday deadline and the
+// user's favorite status color — is a distinct failure from a
+// merely unsourced brief, and is named recall_only. The decidable
+// line: no successful source receipt (the caller's check), and
+// no substantive sentence of the content carries at least two
+// DISTINCTIVE subject terms of the leg's task (the US-FW-134 /
+// US-214 distinctive-term standard: generic deliverable words
+// and instruction words do not prove substance). The re-run 24
+// brief clears that line ("Pain points:" alone carries two
+// distinctive terms) and keeps its artifact_no_source_evidence
+// verdict; a task enumerating fewer than three distinctive terms
+// of its own makes no recall judgement.
+function isRecallOnlyResearch(n, taskText) {
+  const content = judgedContent(n);
+  if (!content) return false;
+  const effectiveTask = (n.taskText && n.taskText.trim()) ? n.taskText : taskText;
+  if (!effectiveTask || !effectiveTask.trim()) return false;
+  const distinctive = [...subjectTerms(effectiveTask)]
+    .filter((t) => !GENERIC_DELIVERABLE_TERMS.has(t) && !INSTRUCTION_TERMS.has(t));
+  if (distinctive.length < 3) return false;
+  const sentences = splitSentences(content)
+    .filter((s) => !isFramingSentence(s) && !isReviewClaimSentence(s));
+  if (!sentences.length) return false;
+  return !sentences.some((sentence) => {
+    const words = new Set(sentence.toLowerCase().match(/[a-z]+/g) || []);
+    let count = 0;
+    for (const t of distinctive) if (words.has(t)) count += 1;
+    return count >= 2;
+  });
+}
+
 function judgeLegArtifact(subResult, { taskText } = {}) {
   const n = normalizeSubResult(subResult);
   if (!n) return { complete: true, reason: null };
@@ -892,16 +990,34 @@ function judgeLegArtifact(subResult, { taskText } = {}) {
     return { complete: false, reason: 'artifact_subject_free' };
   }
   if (isResearchLeg(n) && !hasSourceReceipt(n)) {
+    if (isRecallOnlyResearch(n, effectiveTask)) {
+      return { complete: false, reason: 'recall_only' };
+    }
     return { complete: false, reason: 'artifact_no_source_evidence' };
   }
   return { complete: true, reason: null };
+}
+
+// US-FW-158: the single leg-completion judgement entry — the
+// fabricated-fetch-failure rule (which judges legs with no
+// artifact content, where judgeLegArtifact makes no judgement)
+// first, then the artifact judging. The relay applies this at
+// the moment a leg completes; applyLegJudgement records its
+// verdict on the leg.
+function judgeLegResult(subResult, { taskText } = {}) {
+  const n = normalizeSubResult(subResult);
+  if (!n) return { complete: true, reason: null };
+  if (n.status && n.status !== 'completed') return { complete: true, reason: null };
+  const fab = fabricatedFetchFailureFor(n, taskText);
+  if (fab) return { complete: false, reason: 'fabricated_fetch_failure', url: fab.url };
+  return judgeLegArtifact(n, { taskText });
 }
 
 function applyLegJudgement(subResult, { taskText } = {}) {
   if (!subResult || typeof subResult !== 'object') return subResult;
   const n = normalizeSubResult(subResult);
   if (!n || n.status === 'failed') return subResult;
-  const judgement = judgeLegArtifact(subResult, { taskText });
+  const judgement = judgeLegResult(subResult, { taskText });
   if (judgement.complete) return subResult;
   return { ...subResult, status: 'failed', error: judgement.reason };
 }
@@ -1196,6 +1312,12 @@ function isUsableSubResult(subResult, { taskText, artifactExists } = {}) {
     if (legJudgement.reason === 'artifact_plan_narration'
       || legJudgement.reason === 'artifact_framing_only'
       || legJudgement.reason === 'artifact_narration_diary') return false;
+    // US-FW-158: recall_only is judged against the leg's own task
+    // text inside judgeLegArtifact, so it is honored whenever a
+    // task text stands behind the leg — its own, or the caller's.
+    if (legJudgement.reason === 'recall_only'
+      && ((typeof taskText === 'string' && taskText.trim())
+        || (n.taskText && n.taskText.trim()))) return false;
     if (typeof taskText === 'string' && taskText.trim()) return false;
   }
   // US-FW-133 / US-213: tool-schema narration in the leg's own text
@@ -1216,6 +1338,12 @@ function isUsableSubResult(subResult, { taskText, artifactExists } = {}) {
   // not usable content (it assembles as a gap). The rule carries
   // its own no-judgement guards, including no task text at all.
   if (isFailureNarrativeOnInventedInputs(n, taskText)) return false;
+  // US-FW-158: a fabricated fetch failure — including the
+  // zero-tool-execution invention US-185 cannot see — is not
+  // usable content either. The rule carries its own guards
+  // (a task corpus to prove absence; a recorded fetch attempt
+  // for the claimed URL clears it).
+  if (fabricatedFetchFailureFor(n, taskText)) return false;
   // US-FW-089 / US-169: task-scoped rules — only when a task text is
   // supplied. Without one they make no judgement (PC-k).
   if (typeof taskText === 'string' && taskText.trim()) {
@@ -1389,4 +1517,7 @@ module.exports = {
   // US-FW-130 / US-210.
   judgeLegArtifact,
   applyLegJudgement,
+  // US-FW-158.
+  judgeLegResult,
+  findFabricatedFetchFailure,
 };
