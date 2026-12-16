@@ -376,7 +376,7 @@ ${completionProtocol}
       result.toolResults = result.toolResults || [];
     } else {
       result = await withExecutionTimeout(generateWithTools({
-        systemPrompt: owner.systemPrompt, context, maxTokens: 2000, agentId: ownerId, taskId: task.id,
+        systemPrompt: taskTurnSystemPrompt(owner), context, maxTokens: 2000, agentId: ownerId, taskId: task.id,
         outputSchema: getSchema(contract.deliverable.schema), schemaName: contract.deliverable.schema,
       }), EXECUTION_TIMEOUT_MS, `task #${task.id} generateWithTools`);
     }
