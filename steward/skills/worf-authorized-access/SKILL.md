@@ -57,6 +57,41 @@ exposes, the MCP interface above all.
 - A lower-tier credential calling a higher-tier operation is
   refused, and the refusal is audited.
 
+## Credential delegation (owner's direction, Dec 15, 2026 — US-DS-33…US-DS-38)
+
+The no-see principle extends to Worf itself: **the agent never
+holds passwords — and neither, by design, does Worf.**
+
+- **Website logins live in the browser's own password store.** A
+  sign-in is delegated: Worf directs the browser to the login page
+  and the browser's own native default autofill enters the
+  credential. This is browser-agnostic — whatever browser the owner
+  runs, using its native autofill. No Worf component reads, decrypts,
+  or syncs a browser's credential database, ever (US-DS-07's watcher
+  is superseded).
+- **No saved login, or a stalled autofill, is a full stop.** Worf
+  returns needs-you with the reason and never improvises from a
+  store of its own.
+- **Non-browser secrets live in the operating system's credential
+  vault** (Windows Credential Manager / macOS Keychain / Linux
+  Secret Service), fetched by name, in process, at the moment of
+  use by the desktop tooling that needs them. No Worf surface
+  returns one.
+- **A revocable scoped token beats the account password** wherever
+  a service offers one; the registry records the token as the
+  credential's home.
+- **Worf's registry is names-only**: every credential has a name, a
+  class, a location descriptor, and a home kind (browser / os-vault
+  / token / external). Worf's own custom password store is retired:
+  entries migrate to their proper home and the value-writing path
+  is gone.
+- **Rejected credentials (US-DS-32, reconciled):** a definitive
+  rejection deletes only what Worf's own store still holds. For an
+  externally-held credential the registry entry is flagged instead —
+  Worf never reaches into a browser store, an OS vault, or a
+  service to delete; removal there is the owner's act or that
+  store's own route.
+
 ## Failure behavior
 
 - Repeated authentication failures meet the service's lockout

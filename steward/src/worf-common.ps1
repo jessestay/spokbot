@@ -276,7 +276,7 @@ function Test-WorfRegistrationPayload {
   # when the payload is clean. Only field NAMES are inspected.
   param([psobject]$Body)
   if ($null -eq $Body) { return 'invalid_entry' }
-  $allowed = @('action', 'key', 'name', 'class', 'account', 'location', 'basis', 'basis_subject', 'consent_source', 'jurisdiction')
+  $allowed = @('action', 'key', 'name', 'class', 'account', 'location', 'location_kind', 'basis', 'basis_subject', 'consent_source', 'jurisdiction')
   foreach ($p in $Body.PSObject.Properties) {
     if (Test-WorfValueFieldName $p.Name) { return 'value_field_rejected' }
     if ($allowed -notcontains $p.Name.ToLower()) { return 'unexpected_field' }
@@ -291,10 +291,13 @@ function Test-WorfMetadataEntry {
   # jurisdiction, or location descriptor, is never stored.
   param([psobject]$Entry)
   if ($null -eq $Entry) { return 'invalid_entry' }
-  $allowed = @('id', 'key', 'name', 'class', 'account', 'location', 'basis', 'basis_subject', 'consent_source', 'jurisdiction', 'status', 'registered_at', 'verified_at')
+  $allowed = @('id', 'key', 'name', 'class', 'account', 'location', 'location_kind', 'basis', 'basis_subject', 'consent_source', 'jurisdiction', 'status', 'registered_at', 'verified_at', 'rejection_flag', 'rejection_class', 'rejected_at')
   foreach ($p in $Entry.PSObject.Properties) {
     if (Test-WorfValueFieldName $p.Name) { return 'value_field_rejected' }
     if ($allowed -notcontains $p.Name.ToLower()) { return 'invalid_entry' }
+  }
+  if ($Entry.PSObject.Properties.Name -contains 'location_kind' -and $Entry.location_kind) {
+    if ((Get-WorfLocationKinds) -notcontains [string]$Entry.location_kind) { return 'invalid_location_kind' }
   }
   if (-not $Entry.id -or -not $Entry.key -or -not $Entry.class -or -not $Entry.location) { return 'invalid_entry' }
   if ($Entry.basis -notin @('owner', 'dependent', 'delegated-consent')) { return 'invalid_basis' }
@@ -385,6 +388,180 @@ function Invoke-WorfMetadataVerify {
   if ($entry.PSObject.Properties.Name -contains 'verified_at') { $entry.verified_at = $stamp }
   else { $entry | Add-Member -NotePropertyName 'verified_at' -NotePropertyValue $stamp }
   return @{ ok = $true; reason = 'ok' }
+}
+
+# --------------------------------------- credential delegation (US-DS-33..38)
+# The delegation design (owner's direction, Dec 15, 2026): the agent
+# never holds passwords. Browser logins are entered by the browser's
+# own native default autofill; non-browser secrets live in the OS
+# credential vault; revocable scoped tokens beat account passwords;
+# Worf keeps a names-only registry (US-DS-18/US-DS-37) and its own
+# password store is retired (US-DS-38). The functions in this section
+# are pure decisions over metadata - they touch no value, ever - so
+# the unit suite can pin every branch.
+
+function Get-WorfLocationKinds {
+  # The known registry home kinds (US-DS-37). 'worf-store' is the
+  # legacy home of a key still held in Worf's own vault; it exists so
+  # the retirement tooling can name what it is migrating away from,
+  # and no new registration should choose it.
+  return @('browser', 'os-vault', 'token', 'external', 'worf-store')
+}
+
+function Get-WorfLocationKind {
+  # The entry's home kind. Entries registered before US-DS-37 carry no
+  # location_kind; they read back as 'external' (their value lives
+  # somewhere the descriptor names), never as a Worf-held home.
+  param([psobject]$Entry)
+  if ($null -eq $Entry) { return $null }
+  if ($Entry.PSObject.Properties.Name -contains 'location_kind' -and $Entry.location_kind) {
+    return [string]$Entry.location_kind
+  }
+  return 'external'
+}
+
+function Resolve-WorfBrowserSignin {
+  # Classify one delegated sign-in (US-DS-33/US-DS-34). The caller
+  # (the crew's browser tooling, directed by Worf) navigates to the
+  # login page, gives the browser's native autofill its window, and
+  # reports what the page shows as -Probe: 'signed_in',
+  # 'no_saved_login', 'vault_locked', 'still_on_login', or
+  # 'page_unreachable'. Worf's part is the decision: anything but a
+  # reported signed-in state is a stop with a named reason, and no
+  # outcome ever falls back to a value from any Worf store - this
+  # function has no access to one.
+  param([psobject]$Entry, [string]$Probe)
+  if ($null -eq $Entry) { return @{ result = 'blocked'; reason = 'not_registered' } }
+  if ($Entry.PSObject.Properties.Name -contains 'rejection_flag' -and $Entry.rejection_flag) {
+    return @{ result = 'blocked'; reason = 'credential_flagged' }
+  }
+  if ((Get-WorfLocationKind -Entry $Entry) -ne 'browser') {
+    return @{ result = 'blocked'; reason = 'wrong_home' }
+  }
+  switch ($Probe) {
+    'signed_in'       { return @{ result = 'done';      reason = 'ok' } }
+    'no_saved_login'  { return @{ result = 'needs-you'; reason = 'no_saved_login' } }
+    'vault_locked'    { return @{ result = 'needs-you'; reason = 'autofill_locked' } }
+    'still_on_login'  { return @{ result = 'needs-you'; reason = 'autofill_stalled' } }
+    'page_unreachable' { return @{ result = 'needs-you'; reason = 'target_unavailable' } }
+    default           { return @{ result = 'needs-you'; reason = 'autofill_stalled' } }
+  }
+}
+
+function Test-WorfDefinitiveRejection {
+  # The US-DS-32 definitive classes: the service evaluated the exact
+  # credential and refused it. Everything else - network errors,
+  # timeouts, CAPTCHAs, lockouts, rate limits, page changes,
+  # second-factor failures, and any class nobody has named yet - is
+  # ambiguous and can neither delete nor flag. Fail safe: an unknown
+  # class is ambiguous.
+  param([string]$RejectionClass)
+  return (@('wrong_password', 'credentials_mismatch') -contains $RejectionClass)
+}
+
+function Resolve-WorfRejectedCredential {
+  # Route one rejection report (US-DS-32 as reconciled by US-DS-38).
+  # Definitive + still held in Worf's own store -> delete (US-DS-32
+  # as built). Definitive + held anywhere else -> flag the registry
+  # entry; Worf never reaches into a browser store, an OS vault, or
+  # a service to delete - removal there is the owner's act or that
+  # store's own route. Ambiguous -> keep, always.
+  param([psobject]$Entry, [bool]$HasVaultKey, [string]$RejectionClass)
+  if (-not (Test-WorfDefinitiveRejection -RejectionClass $RejectionClass)) {
+    return @{ outcome = 'keep'; reason = 'ambiguous_rejection' }
+  }
+  if ($HasVaultKey) { return @{ outcome = 'delete'; reason = 'definitive_rejection' } }
+  if ($null -ne $Entry) { return @{ outcome = 'flag'; reason = 'definitive_rejection' } }
+  return @{ outcome = 'keep'; reason = 'not_registered' }
+}
+
+function Invoke-WorfMetadataFlagRejection {
+  # In-memory flag mutation (US-DS-37/US-DS-38). Stamps the entry
+  # with the rejection class and time - metadata only. The flag
+  # clears only by the owner's separate act. Returns @{ ok; reason }.
+  param([psobject]$Inventory, [string]$Key, [string]$RejectionClass)
+  if ($null -eq $Inventory -or $null -eq $Inventory.entries) { return @{ ok = $false; reason = 'invalid_entry' } }
+  $entry = $null
+  foreach ($e in @($Inventory.entries)) { if ($e.key -eq $Key) { $entry = $e; break } }
+  if ($null -eq $entry) { return @{ ok = $false; reason = 'entry_not_found' } }
+  $stamp = (Get-Date).ToUniversalTime().ToString('o')
+  foreach ($pair in @(@('rejection_flag', $RejectionClass), @('rejection_class', $RejectionClass), @('rejected_at', $stamp))) {
+    if ($entry.PSObject.Properties.Name -contains $pair[0]) { $entry.($pair[0]) = $pair[1] }
+    else { $entry | Add-Member -NotePropertyName $pair[0] -NotePropertyValue $pair[1] }
+  }
+  $bad = Test-WorfMetadataEntry -Entry $entry
+  if ($bad) { return @{ ok = $false; reason = $bad } }
+  return @{ ok = $true; reason = 'ok' }
+}
+
+function Test-WorfOsVaultName {
+  # A name the OS credential vault may be addressed by (US-DS-35):
+  # a plain key name - never a value, never an env-style assignment,
+  # bounded length. The vault is addressed by name only; nothing in
+  # the name may smuggle content.
+  param([string]$Name)
+  if (-not $Name) { return $false }
+  if ($Name.Length -gt 128) { return $false }
+  return ($Name -match '^[A-Za-z0-9_.\- ]+$')
+}
+
+function Resolve-WorfRetireTarget {
+  # Decide whether one Worf-store key may migrate (US-DS-38). A key
+  # migrates only to a registered home; browser and token homes end
+  # in interactive owner steps (the browser fill-and-save; minting a
+  # token at the service), so the tool refuses them by name and the
+  # key stays put until that step lands. Only an OS-vault home
+  # migrates unattended.
+  param([psobject]$Entry, [bool]$HasVaultKey)
+  if (-not $HasVaultKey) { return @{ proceed = $false; reason = 'key_absent' } }
+  if ($null -eq $Entry) { return @{ proceed = $false; reason = 'no_registered_home' } }
+  $kind = Get-WorfLocationKind -Entry $Entry
+  if ($Entry.PSObject.Properties.Name -notcontains 'location_kind' -or -not $Entry.location_kind) {
+    return @{ proceed = $false; reason = 'no_registered_home' }
+  }
+  switch ($kind) {
+    'os-vault' { return @{ proceed = $true; reason = 'ok' } }
+    'browser'  { return @{ proceed = $false; reason = 'interactive_step_required' } }
+    'token'    { return @{ proceed = $false; reason = 'interactive_step_required' } }
+    'external' { return @{ proceed = $false; reason = 'interactive_step_required' } }
+    default    { return @{ proceed = $false; reason = 'no_registered_home' } }
+  }
+}
+
+function Invoke-WorfVaultRemoveKey {
+  # Remove one NAME from the age-encrypted vault (the server-side
+  # counterpart of worf-remove-secret.ps1, same write pattern):
+  # decrypt to memory only, drop the one NAME line, re-encrypt to
+  # the vault recipient, and overwrite the temp file before deleting
+  # it. The value is never printed or logged. Returns
+  # @{ ok; reason; removed }.
+  param([string]$Path, [string]$KeyFile, [string]$Recipient, [string]$Name)
+  if (-not (Test-Path $Path)) { return @{ ok = $true; reason = 'ok'; removed = $false } }
+  if (-not $Recipient) { return @{ ok = $false; reason = 'no_recipient'; removed = $false } }
+  $age = Get-AgeExe
+  if (-not (Test-Path $age)) { return @{ ok = $false; reason = 'age_unavailable'; removed = $false } }
+  $lines = & $age --decrypt -i $KeyFile $Path 2>$null
+  if ($LASTEXITCODE -ne 0) { return @{ ok = $false; reason = 'vault_unreadable'; removed = $false } }
+  $out = @(); $found = $false
+  foreach ($line in @($lines)) {
+    $l = ([string]$line).TrimEnd("`r")
+    $i = $l.IndexOf('=')
+    if ($i -gt 0 -and $l.Substring(0, $i) -eq $Name) { $found = $true; continue }
+    if ($l.Trim() -ne '') { $out += $l }
+  }
+  if (-not $found) { return @{ ok = $true; reason = 'ok'; removed = $false } }
+  $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("vault_" + [guid]::NewGuid().ToString() + ".tmp")
+  try {
+    Set-Content -Path $tmp -Value ($out -join "`n") -NoNewline -Encoding ascii
+    & $age --encrypt -r $Recipient -o $Path $tmp
+    if ($LASTEXITCODE -ne 0) { return @{ ok = $false; reason = 'vault_write_failed'; removed = $false } }
+  } finally {
+    if (Test-Path $tmp) {
+      try { [System.IO.File]::WriteAllText($tmp, '') } catch { }
+      Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+    }
+  }
+  return @{ ok = $true; reason = 'ok'; removed = $true }
 }
 
 # ------------------------------------------------------------ one-time codes

@@ -22,6 +22,9 @@ param(
   [string]$Jurisdiction,
   [string]$Client,
   [string]$Tier,
+  [string]$LocationKind,
+  [string]$Probe,
+  [string]$RejectionClass,
   [switch]$AsOwner,
   [string]$Root       = (Join-Path $env:USERPROFILE 'data-steward'),
   [int]   $Port       = 23911,
@@ -53,6 +56,13 @@ if ($Jurisdiction)  { $bodyObj['jurisdiction'] = $Jurisdiction }
 # tier to register (the display name rides the existing -Name field).
 if ($Client) { $bodyObj['client'] = $Client }
 if ($Tier)   { $bodyObj['tier'] = $Tier }
+# Delegation fields (US-DS-33/US-DS-37/US-DS-38): the recorded home
+# kind at registration, the browser-reported probe state for a
+# delegated sign-in, and the rejection class for a rejection report.
+# All three are metadata words, never credential material.
+if ($LocationKind)  { $bodyObj['location_kind'] = $LocationKind }
+if ($Probe)         { $bodyObj['probe'] = $Probe }
+if ($RejectionClass) { $bodyObj['rejection_class'] = $RejectionClass }
 $body = $bodyObj | ConvertTo-Json -Compress
 
 try {

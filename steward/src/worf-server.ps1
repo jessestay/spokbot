@@ -12,13 +12,29 @@
 #        { action: 'presence_check' | 'fill_on_desktop' | 'totp_code' |
 #                  'fill_totp' | 'list_classes' | 'list_inventory' |
 #                  'verify_inventory_entry' | 'register_inventory_entry' |
-#                  'list_clients' | 'register_client' | 'revoke_client',
+#                  'list_clients' | 'register_client' | 'revoke_client' |
+#                  'browser_signin' | 'os_vault_presence' |
+#                  'report_credential_rejected',
 #          key: '<registry key name>', target: 'dry-run' | 'focused-window',
 #          entry: '<inventory entry id>', masked_id: '<last-4, owner verify>',
-#          class / name / account / location / basis / basis_subject /
-#          consent_source / jurisdiction: '<registration metadata, US-DS-18>',
+#          class / name / account / location / location_kind /
+#          basis / basis_subject / consent_source / jurisdiction:
+#                  '<registration metadata, US-DS-18/US-DS-37>',
+#          probe: '<browser-reported sign-in state, US-DS-33>',
+#          rejection_class: '<rejection class, US-DS-32/US-DS-38>',
 #          client: '<authorized client id>', tier: 'crew' | 'owner'
 #                  '<client administration, US-DS-25>' }
+#
+# Credential delegation (US-DS-33..US-DS-38, Dec 15, 2026): the agent
+# never holds passwords. browser_signin classifies a sign-in the
+# caller's browser tooling performed with the browser's own native
+# autofill - Worf directs and decides, and never reads, types, or
+# stores the value. os_vault_presence answers presence for a secret
+# whose home is the operating system's credential vault; no action
+# returns an OS-vault value. report_credential_rejected carries the
+# US-DS-32 rule as reconciled by US-DS-38: a definitive rejection
+# deletes only what Worf's own store still holds; an externally-held
+# credential is flagged in the registry instead.
 #
 # Authorized clients (US-DS-25): beside the steward's own crew/owner
 # tokens, the service accepts per-AI credentials from the encrypted
@@ -58,6 +74,12 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'worf-common.ps1')
 . (Join-Path $PSScriptRoot 'worf-policy.ps1')
+# OS credential vault library (US-DS-35). Optional at startup: where
+# the library is absent the platform simply has no OS-vault route,
+# and os_vault_presence fails closed with os_vault_unsupported.
+$script:WorfOsVaultLoaded = $false
+$osVaultLib = Join-Path $PSScriptRoot 'worf-os-vault.ps1'
+if (Test-Path $osVaultLib) { . $osVaultLib; $script:WorfOsVaultLoaded = $true }
 
 $paths = Get-WorfPaths -Root $Root
 New-Item -ItemType Directory -Force -Path $paths.StateDir | Out-Null
@@ -215,6 +237,12 @@ function Invoke-WorfRequest($Req) {
   $regName       = if ($body.PSObject.Properties.Name -contains 'name')           { [string]$body.name }           else { $null }
   $regAccount    = if ($body.PSObject.Properties.Name -contains 'account')        { [string]$body.account }        else { $null }
   $regLocation   = if ($body.PSObject.Properties.Name -contains 'location')       { [string]$body.location }       else { $null }
+  $regLocKind    = if ($body.PSObject.Properties.Name -contains 'location_kind')  { [string]$body.location_kind }  else { $null }
+  # Delegation fields (US-DS-33/US-DS-38): the browser-reported probe
+  # state and the rejection class. Both are metadata - a probe outcome
+  # word and a class name - never credential material.
+  $probe         = if ($body.PSObject.Properties.Name -contains 'probe')           { [string]$body.probe }           else { $null }
+  $rejectionClass = if ($body.PSObject.Properties.Name -contains 'rejection_class') { [string]$body.rejection_class } else { $null }
   $regBasis      = if ($body.PSObject.Properties.Name -contains 'basis')          { [string]$body.basis }          else { $null }
   $regBasisSubj  = if ($body.PSObject.Properties.Name -contains 'basis_subject')  { [string]$body.basis_subject }  else { $null }
   $regConsent    = if ($body.PSObject.Properties.Name -contains 'consent_source') { [string]$body.consent_source } else { $null }
@@ -669,6 +697,10 @@ function Invoke-WorfRequest($Req) {
         registered_at  = (Get-Date).ToUniversalTime().ToString('o')
         verified_at    = $null
       }
+      # Home kind (US-DS-37): recorded only when the caller names one;
+      # its validity is judged by Test-WorfMetadataEntry inside the
+      # register mutation, so an unknown kind stores nothing.
+      if ($regLocKind) { $entry | Add-Member -NotePropertyName 'location_kind' -NotePropertyValue $regLocKind }
       $rg = Invoke-WorfMetadataRegister -Inventory $metaState.inventory -Entry $entry
       if (-not $rg.ok) {
         $audit.result = 'blocked'; $audit.reason = $rg.reason; $audit.decision = 'blocked'
@@ -688,6 +720,125 @@ function Invoke-WorfRequest($Req) {
       $audit.result = 'done'
       Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
       Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; entry = $entry.id; status = 'UNVERIFIED' }
+    }
+    'browser_signin' {
+      # Autofill delegation (US-DS-33/US-DS-34). The caller's browser
+      # tooling navigated to the login page and gave the browser's own
+      # native autofill its window; the body carries only the probe
+      # outcome it observed. Worf contributes the registry home check
+      # and the stop decision - policy already ran, and no value
+      # exists anywhere in this path to retrieve, type, or leak.
+      $metaState = Get-MetadataInventoryState
+      if (-not $metaState.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'metadata_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'metadata_unavailable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $entry = $null
+      foreach ($e in @($metaState.inventory.entries)) { if ($e.key -eq $key) { $entry = $e; break } }
+      $verdict = Resolve-WorfBrowserSignin -Entry $entry -Probe $probe
+      $audit.result = $verdict.result; $audit.reason = $verdict.reason
+      if ($verdict.result -eq 'blocked') { $audit.decision = 'blocked' }
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = $verdict.result; reason = $verdict.reason; action = $action; key = $key; class = $class }
+    }
+    'os_vault_presence' {
+      # OS-vault presence (US-DS-35): metadata-tier. The entry must be
+      # registered with home kind os-vault; the answer is a boolean.
+      # The library reads the OS vault in process and discards the
+      # value unread by any response path - presence only.
+      $metaState = Get-MetadataInventoryState
+      if (-not $metaState.ok) {
+        $audit.result = 'blocked'; $audit.reason = 'metadata_unavailable'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'metadata_unavailable'; action = $action; key = $key; class = $class }
+        return
+      }
+      $entry = $null
+      foreach ($e in @($metaState.inventory.entries)) { if ($e.key -eq $key) { $entry = $e; break } }
+      if ($null -eq $entry -or (Get-WorfLocationKind -Entry $entry) -ne 'os-vault') {
+        $audit.result = 'blocked'; $audit.reason = 'wrong_home'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'wrong_home'; action = $action; key = $key; class = $class }
+        return
+      }
+      if (-not $script:WorfOsVaultLoaded -or -not (Test-WorfOsVaultSupported)) {
+        $audit.result = 'blocked'; $audit.reason = 'os_vault_unsupported'; $audit.decision = 'blocked'
+        Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+        Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'os_vault_unsupported'; action = $action; key = $key; class = $class }
+        return
+      }
+      $present = Test-OsVaultSecret -Name $key
+      $audit.result = 'done'
+      Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+      Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; present = [bool]$present }
+    }
+    'report_credential_rejected' {
+      # Rejection routing (US-DS-32 as reconciled by US-DS-38).
+      # Policy (owner-tier) already ran. A definitive rejection
+      # deletes only a key Worf's own store still holds; an
+      # externally-held credential is flagged in the registry; an
+      # ambiguous class keeps everything and is audit-logged as such.
+      $vault = Read-AgeEnvFile -Path $VaultPath -KeyFile $AgeKeyFile
+      $hasVaultKey = ($null -ne $vault -and $vault.ContainsKey($key))
+      $vault = $null
+      $metaState = Get-MetadataInventoryState
+      $entry = $null
+      if ($metaState.ok) {
+        foreach ($e in @($metaState.inventory.entries)) { if ($e.key -eq $key) { $entry = $e; break } }
+      }
+      $route = Resolve-WorfRejectedCredential -Entry $entry -HasVaultKey $hasVaultKey -RejectionClass $rejectionClass
+      switch ($route.outcome) {
+        'delete' {
+          $recipientFile = Join-Path (Split-Path $VaultPath -Parent) '.recipient'
+          $recipient = if (Test-Path $recipientFile) { (Get-Content $recipientFile -Raw).Trim() } else { $null }
+          $rm = Invoke-WorfVaultRemoveKey -Path $VaultPath -KeyFile $AgeKeyFile -Recipient $recipient -Name $key
+          if (-not $rm.ok) {
+            $audit.result = 'blocked'; $audit.reason = $rm.reason; $audit.decision = 'blocked'
+            Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+            Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $rm.reason; action = $action; key = $key; class = $class }
+            return
+          }
+          # The registry FILE is rebuilt from vault key names by
+          # worf-init-registry.ps1 (US-DS-06); drop the key from this
+          # run's in-memory registry so the deletion is effective now.
+          if ($rm.removed -and $registry.ContainsKey($key)) { $registry.Remove($key) }
+          $audit.result = 'done'; $audit.reason = 'definitive_rejection'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; deleted = [bool]$rm.removed }
+        }
+        'flag' {
+          if (-not $metaState.ok) {
+            $audit.result = 'blocked'; $audit.reason = 'metadata_unavailable'; $audit.decision = 'blocked'
+            Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+            Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'metadata_unavailable'; action = $action; key = $key; class = $class }
+            return
+          }
+          $fr = Invoke-WorfMetadataFlagRejection -Inventory $metaState.inventory -Key $key -RejectionClass $rejectionClass
+          if (-not $fr.ok) {
+            $audit.result = 'blocked'; $audit.reason = $fr.reason; $audit.decision = 'blocked'
+            Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+            Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = $fr.reason; action = $action; key = $key; class = $class }
+            return
+          }
+          $w = Write-WorfMetadataInventory -Path $paths.MetadataInventory -KeyFile $AgeKeyFile -Inventory $metaState.inventory
+          if (-not $w.ok) {
+            $audit.result = 'blocked'; $audit.reason = 'inventory_write_failed'; $audit.decision = 'blocked'
+            Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+            Send-JsonResponse $stream 200 @{ receipt = 'blocked'; reason = 'inventory_write_failed'; action = $action; key = $key; class = $class }
+            return
+          }
+          $audit.result = 'done'; $audit.reason = 'definitive_rejection'
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; flagged = $true }
+        }
+        default {
+          $audit.result = 'done'; $audit.reason = $route.reason
+          Write-WorfAudit -AuditLog $paths.AuditLog -Entry $audit
+          Send-JsonResponse $stream 200 @{ receipt = 'done'; action = $action; key = $key; class = $class; kept = $true; reason = $route.reason }
+        }
+      }
     }
   }
 }
