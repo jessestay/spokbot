@@ -24,6 +24,19 @@ Named for Star Trek's security chief. The posture is the point.
   result. An automated purity test proves no vault value appears in it.
 - **It changes who types, not who authorizes.** The owner's authorization
   policy is data Worf enforces; Worf never edits its own policy.
+- **Worf holds no passwords (Dec 15, 2026 — US-DS-33…US-DS-38).** The
+  credential-delegation design: website logins live in the browser's
+  own store and are entered by its native default autofill under
+  Worf's direction (browser-agnostic; no Worf component reads a
+  browser's credential database); a missing login or a stalled
+  autofill is a full stop. Non-browser secrets live in the OS
+  credential vault, fetched by name at the moment of use. Revocable
+  scoped tokens beat account passwords. The registry is names-only
+  with a recorded home kind per credential, and Worf's own password
+  store is being retired entry by entry (`worf-retire-store.ps1`);
+  the vault remains for non-credential private data (the banking
+  inventory). US-DS-32's auto-delete survives for store-held keys;
+  externally-held credentials are flagged in the registry instead.
 
 ## Layout
 
@@ -36,6 +49,9 @@ Named for Star Trek's security chief. The posture is the point.
 | `src/worf-call.ps1` | Desktop-side client; reads tokens locally, prints receipts |
 | `src/worf-setup-tokens.ps1` | One-time creation of Worf's crew/owner API tokens (age-encrypted, values never shown) |
 | `src/worf-init-registry.ps1` | Builds the data-class registry from vault key *names* |
+| `src/worf-os-vault.ps1` | The OS credential vault library (US-DS-35): Windows Credential Manager / macOS Keychain / Linux Secret Service behind one fetch-by-name abstraction |
+| `src/worf-browser-signin.ps1` | Desktop driver for a delegated sign-in (US-DS-33/34): navigate, let native autofill act, report the observed probe state to Worf |
+| `src/worf-retire-store.ps1` | Store-retirement driver (US-DS-38): migrates one key to its registered home (OS vault unattended; browser/token homes refuse as interactive steps) |
 | `src/worf-init-bank-inventory.ps1` | One-time population of the banking inventory store from an entries file (counts only printed; input deleted on request) |
 | `config/` | Example policy, registry, bank-inventory, and metadata-inventory files (synthetic fixtures) |
 | `tests/worf-tests.ps1` | BDD/TDD suite written from the stories' acceptance criteria |

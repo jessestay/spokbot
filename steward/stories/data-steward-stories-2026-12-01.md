@@ -147,6 +147,13 @@ Acceptance criteria:
 
 ### US-DS-07 — Brave password-store watcher — 8 pts
 
+> **SUPERSEDED (Dec 15, 2026)** by US-DS-33/US-DS-38 (see
+> `data-steward-stories-2026-12-15-credential-delegation.md`). This
+> story's mechanism — decrypting a browser's password store into
+> Worf's vault — is exactly what the credential-delegation design
+> forbids: no Worf component reads a browser's credential database.
+> The story below stays as the historical record of what was built.
+
 As the data owner, I want Worf to notice when I save or update a login in my
 desktop Brave profile and sync it into the encrypted vault, so that the crew's
 picture of my logins stays current without me exporting anything by hand.

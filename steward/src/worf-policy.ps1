@@ -78,11 +78,13 @@ function Get-WorfPolicyDecision {
   if (($Policy.ownerOnlyClasses -contains $class) -and ($Role -ne 'owner')) {
     return @{ decision = 'blocked'; reason = 'owner_only_class'; class = $class }
   }
-  if ($Action -eq 'fill_totp' -and $Role -ne 'owner') {
+  if ($Action -in @('fill_totp', 'browser_signin', 'report_credential_rejected') -and $Role -ne 'owner') {
     # fill_totp (US-DS-25) generates a one-time code and types it in
-    # place. Using credential material is owner-tier on every surface,
-    # so a crew caller is refused even though the code itself is never
-    # returned to anyone over MCP.
+    # place. browser_signin (US-DS-33) puts a credential to use by
+    # delegation, and report_credential_rejected (US-DS-32) can end a
+    # credential's life. Using - or retiring - credential material is
+    # owner-tier on every surface, so a crew caller is refused even
+    # though no value is ever returned to anyone.
     return @{ decision = 'blocked'; reason = 'owner_required'; class = $class }
   }
   return @{ decision = 'allow'; reason = 'ok'; class = $class }
