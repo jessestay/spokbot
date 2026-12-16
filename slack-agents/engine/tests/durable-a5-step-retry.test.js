@@ -166,7 +166,12 @@ describe('US-A5 — a failed step never discards checkpointed progress', () => {
       systemPrompt: 'You are a test agent.', context: 'Read the draft, then the route dies.',
       maxTokens: 500, agentId: 'cmo', taskId: 761,
       runId: 'run-a5-2', checkpointStore: store,
-    })).rejects.toThrow(/empty response after retries/i);
+    // US-FW-080 / US-160 superseded the deadline-expiry wording for
+    // this shape: empties forever reach the empty-streak cap and the
+    // step fails fast with the structured streak error before the
+    // 250 ms deadline can expire. The checkpoint assertions below
+    // are the A5.2 contract and are unchanged.
+    })).rejects.toThrow(/failed fast: \d+ consecutive empty response\(s\) \(empty_response_streak\)/);
     // The failure did not take the completed work with it.
     const cp = await store.loadCheckpoint('run-a5-2');
     expect(cp).not.toBeNull();
