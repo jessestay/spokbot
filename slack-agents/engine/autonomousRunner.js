@@ -31,12 +31,13 @@ function updateAgentHealth(agentId) {
   try {
     const fs = require('fs');
     const path = require('path');
-    const healthPath = path.join(__dirname, '.agent-health.json');
+    const healthPath = require('../utils/instancePaths').statePath('.agent-health.json');
     let health = {};
     try { health = JSON.parse(fs.readFileSync(healthPath, 'utf8')); } catch {}
     if (!health[agentId]) health[agentId] = {};
     health[agentId].lastActivity = new Date().toISOString();
     health[agentId].directivesCompleted = (health[agentId].directivesCompleted || 0) + 1;
+    fs.mkdirSync(path.dirname(healthPath), { recursive: true });
     fs.writeFileSync(healthPath, JSON.stringify(health, null, 2));
     console.log(`[autonomousRunner] ${agentId}: health file updated`);
   } catch (e) {

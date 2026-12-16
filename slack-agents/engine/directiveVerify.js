@@ -22,8 +22,10 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const fs = require('fs');
 const path = require('path');
 
-const VERIFY_PATH = path.join(__dirname, '.directive-verify-state.json');
-const HEALTH_PATH = path.join(__dirname, '.agent-health.json');
+// Runtime state resolves through instancePaths (US-FW-001): the state
+// dir (slack-agents/.state by default), never the source tree.
+const VERIFY_PATH = require('../utils/instancePaths').statePath('.directive-verify-state.json');
+const HEALTH_PATH = require('../utils/instancePaths').statePath('.agent-health.json');
 
 // Verification timeout: how long after a claim before we verify it
 const VERIFY_AFTER_MIN = 10;
@@ -44,6 +46,7 @@ function loadVerifyState() {
 }
 
 function saveVerifyState(s) {
+  fs.mkdirSync(path.dirname(VERIFY_PATH), { recursive: true });
   fs.writeFileSync(VERIFY_PATH, JSON.stringify(s, null, 2));
 }
 
@@ -69,6 +72,7 @@ function updateHealthForVerification(agentId, verified) {
       if (h.consecutiveFailures >= 3) h.status = 'failing';
     }
     h.lastVerified = new Date().toISOString();
+    fs.mkdirSync(path.dirname(HEALTH_PATH), { recursive: true });
     fs.writeFileSync(HEALTH_PATH, JSON.stringify(health, null, 2));
   } catch (e) {
     console.error(`[verify] Health update failed:`, e.message);

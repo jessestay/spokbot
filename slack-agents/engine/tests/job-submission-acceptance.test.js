@@ -3,7 +3,7 @@
  * BDD acceptance tests for the job-submission pipeline stories
  * (Vikunja #1003 / F12 test layer, CEO build Nov 11, 2026).
  *
- * Stories covered (engine/.user-stories.json):
+ * Stories covered (the story registry — see resolveRegistryPath below):
  *   US-111 — the team submits applications through its own execution seat
  *            (#935): AC1 the recording half (a submission counts only with a
  *            portal confirmation reference, executor seat stored), AC2 an
@@ -357,9 +357,28 @@ describe('#935 G2 — PDF coverage counts only %PDF-verified files', () => {
   });
 });
 
+/* Registry resolution — the framework-tree convention, shared with
+ * tests/storyLintLifecycle.test.mjs (AC5) and tests/userStoriesRegistry.test.mjs
+ * (AC6): an instance checkout carries its live registry at
+ * engine/.user-stories.json; a framework-only checkout carries none by
+ * design (US-FW-004 AC4/AC5 guard its absence — the file was purged from
+ * this tree Nov 19, 2026 and never re-landed), so the audit reads the
+ * baseline distribution snapshot at ../baseline-server — the registry
+ * distribution of record. If neither exists, the read below fails with
+ * the plain ENOENT naming the in-tree path. */
+function resolveRegistryPath() {
+  const inTree = path.join(ENGINE_DIR, '.user-stories.json');
+  if (fs.existsSync(inTree)) return inTree;
+  const baseline = path.resolve(ENGINE_DIR, '..', '..', '..', 'baseline-server', 'slack-agents', 'engine', '.user-stories.json');
+  if (fs.existsSync(baseline)) return baseline;
+  const homeBaseline = path.join(process.env.HOME || '', 'workspace/spokbot-build/baseline-server/slack-agents/engine/.user-stories.json');
+  if (fs.existsSync(homeBaseline)) return homeBaseline;
+  return inTree;
+}
+
 describe('US-118 AC1 — every recurring function exists as a story with criteria and a difficulty score', () => {
   test('Given the story registry, When it is audited, Then US-110 through US-123 each exist with acceptance criteria and story points', () => {
-    const registry = JSON.parse(fs.readFileSync(path.join(ENGINE_DIR, '.user-stories.json'), 'utf8'));
+    const registry = JSON.parse(fs.readFileSync(resolveRegistryPath(), 'utf8'));
     const byId = new Map(registry.stories.map(s => [s.id, s]));
     for (let n = 110; n <= 123; n++) {
       const s = byId.get(`US-${n}`);

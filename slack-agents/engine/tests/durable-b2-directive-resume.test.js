@@ -215,8 +215,8 @@ describe('US-B2.2 — receipt chain: run ID, executed steps, verifier evidence',
     // (3) Verifier evidence: the poller's finalize step accepts the
     // workflow-produced result (URL evidence) and queues it for the
     // external verifier — the directive path's verifier handoff.
-    const verifyPath = path.join(__dirname, '..', '.directive-verify-state.json');
-    const healthPath = path.join(__dirname, '..', '.agent-health.json');
+    const verifyPath = path.join(__dirname, '..', '..', '.state', '.directive-verify-state.json');
+    const healthPath = path.join(__dirname, '..', '..', '.state', '.agent-health.json');
     const savedVerify = fs.existsSync(verifyPath) ? fs.readFileSync(verifyPath, 'utf8') : null;
     const savedHealth = fs.existsSync(healthPath) ? fs.readFileSync(healthPath, 'utf8') : null;
     try {

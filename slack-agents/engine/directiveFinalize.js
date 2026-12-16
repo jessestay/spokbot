@@ -37,8 +37,10 @@ const { logEngineGap } = require('./engineGap');
 const { suggestCollaboration } = require('./collaboration');
 const { tryClaim, completeClaim, releaseClaim } = require('./directiveClaims');
 
-const VERIFY_PATH = path.join(__dirname, '.directive-verify-state.json');
-const AGENT_HEALTH_PATH = path.join(__dirname, '.agent-health.json');
+// Runtime state resolves through instancePaths (US-FW-001): the state
+// dir (slack-agents/.state by default), never the source tree.
+const VERIFY_PATH = require('../utils/instancePaths').statePath('.directive-verify-state.json');
+const AGENT_HEALTH_PATH = require('../utils/instancePaths').statePath('.agent-health.json');
 
 // ─── Agent resolution (injected) ─────────────────────────────────────
 let _getAgent = null;
@@ -105,6 +107,7 @@ function queueForVerification(directiveText, agentId, result) {
     verifyState.pending = verifyState.pending.slice(-200);
   }
 
+  fs.mkdirSync(path.dirname(VERIFY_PATH), { recursive: true });
   fs.writeFileSync(VERIFY_PATH, JSON.stringify(verifyState, null, 2));
   console.log(`[directivePoll] queued for external verification: ${agentId}`);
 }
@@ -146,6 +149,7 @@ function updateAgentHealth(agentId, outcome) {
       h.status = h.consecutiveFailures >= 3 ? 'failing' : 'degraded';
     }
     h.lastChecked = now;
+    fs.mkdirSync(path.dirname(AGENT_HEALTH_PATH), { recursive: true });
     fs.writeFileSync(AGENT_HEALTH_PATH, JSON.stringify(health, null, 2));
   } catch (e) {
     console.error(`[directivePoll] Health update failed for ${agentId}:`, e.message);

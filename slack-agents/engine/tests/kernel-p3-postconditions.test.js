@@ -25,8 +25,8 @@ const finalize = require('../directiveFinalize');
 const { SANDBOX } = require('../../utils/agentTools');
 
 const ENGINE_DIR = path.join(__dirname, '..');
-const HEALTH_PATH = path.join(ENGINE_DIR, '.agent-health.json');
-const VERIFY_PATH = path.join(ENGINE_DIR, '.directive-verify-state.json');
+const HEALTH_PATH = path.join(ENGINE_DIR, '..', '.state', '.agent-health.json');
+const VERIFY_PATH = path.join(ENGINE_DIR, '..', '.state', '.directive-verify-state.json');
 function snapshot(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } }
 function restore(p, c) { try { if (c === null) fs.unlinkSync(p); else fs.writeFileSync(p, c); } catch { /* ignore */ } }
 let healthSnap, verifySnap;

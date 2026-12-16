@@ -239,7 +239,7 @@ async function completeLegacyTask(taskId) {
 // Same file/shape the tool auditor and self-healer already read.
 
 function gapFile() {
-  return process.env.MACF_TOOL_AUDIT_GAP_FILE || path.join(ENGINE_DIR, '.engine-gaps.json');
+  return process.env.MACF_TOOL_AUDIT_GAP_FILE || require('../utils/instancePaths').statePath('.engine-gaps.json');
 }
 
 function recordVerificationBlocked({ taskId, agentId = null, failures = [] } = {}) {

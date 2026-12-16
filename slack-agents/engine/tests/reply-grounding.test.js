@@ -50,8 +50,8 @@ const agentTools = impl('../../utils/agentTools', 'utils/agentTools.js');
 
 const CH = 'C0CKARA4JSH';
 const ENGINE_DIR = path.join(__dirname, '..');
-const HEALTH_PATH = path.join(ENGINE_DIR, '.agent-health.json');
-const VERIFY_PATH = path.join(ENGINE_DIR, '.directive-verify-state.json');
+const HEALTH_PATH = path.join(ENGINE_DIR, '..', '.state', '.agent-health.json');
+const VERIFY_PATH = path.join(ENGINE_DIR, '..', '.state', '.directive-verify-state.json');
 const SANDBOX_FILE = path.join(agentTools.SANDBOX, 'slice2', 'battery-b.txt');
 
 function snapshot(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } }

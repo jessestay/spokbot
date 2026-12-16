@@ -36,7 +36,9 @@ const path = require('path');
 
 const ENGINE_DIR = path.join(process.env.HOME, 'workspace/macf/slack-agents');
 const LEARN_FILE = path.join(ENGINE_DIR, 'engine/.delivery-learnings.json');
-const VERIFY_FILE = path.join(ENGINE_DIR, 'engine/.directive-verify-state.json');
+// Verify state is THIS tree's instance state (instancePaths, US-FW-001),
+// not a hardcoded machine path into another deployment's tree.
+const VERIFY_FILE = require('../utils/instancePaths').statePath('.directive-verify-state.json');
 
 // New behavior-based scoring rubric
 const SCORING = {

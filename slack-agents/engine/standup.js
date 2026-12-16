@@ -28,8 +28,10 @@ const fs = require('fs');
 const path = require('path');
 
 const CONFIG_PATH = path.join(__dirname, 'scrum-config.json');
-const HEALTH_PATH = path.join(__dirname, '.agent-health.json');
-const GAPS_PATH = path.join(__dirname, '.engine-gaps.json');
+// Health + gaps state resolves through instancePaths (US-FW-001):
+// the state dir (slack-agents/.state by default), never the source tree.
+const HEALTH_PATH = require('../utils/instancePaths').statePath('.agent-health.json');
+const GAPS_PATH = require('../utils/instancePaths').statePath('.engine-gaps.json');
 const DEMO_STATE_PATH = path.join(__dirname, '.sprint-demo-state.json');
 
 function loadConfig() {
@@ -196,7 +198,7 @@ function formatStandup(standupData, config) {
   return lines.join('\n');
 }
 
-const BLOCKER_AGE_PATH = path.join(__dirname, '.blocker-ages.json');
+const BLOCKER_AGE_PATH = require('../utils/instancePaths').statePath('.blocker-ages.json');
 
 function loadBlockerAges() {
   try {
@@ -207,6 +209,7 @@ function loadBlockerAges() {
 }
 
 function saveBlockerAges(ages) {
+  fs.mkdirSync(path.dirname(BLOCKER_AGE_PATH), { recursive: true });
   fs.writeFileSync(BLOCKER_AGE_PATH, JSON.stringify(ages, null, 2));
 }
 

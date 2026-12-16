@@ -8,15 +8,28 @@ end. No mocks, no stubs.
 
 ## Run
 
-From `~/workspace/macf/slack-agents`:
+From an instance checkout (`~/workspace/macf/slack-agents`) or from the
+framework tree (`~/workspace/spokbot-build/framework/slack-agents`):
 
 ```bash
 npx jest engine/tests/mcp --forceExit
 ```
 
-Secrets resolve from `slack-agents/.env` (same as production); values are never
-printed. Tests fail closed: any spawn error, auth failure, or timeout is a
-test failure with the underlying error in the message.
+Grants resolution (helpers/probe.js): the probe spawns servers from the
+operator's LIVE `hands/grants.json` — never a copy vendored into the
+framework tree (a framework-only checkout carries none by design,
+US-FW-001 AC6). First existing file wins: `MACF_GRANTS_PATH` (the
+production override, same variable as utils/mcpTools.js) →
+`$SPOKBOT_INSTANCE_DIR/hands/grants.json` → this tree's `hands/grants.json`
+→ the live instance checkout at `../../../macf` relative to the framework
+tree (this workspace's layout). `cwd: 'hands'` and hands-relative server
+args resolve against the directory that owns the resolved grants file.
+
+Secrets resolve from `slack-agents/.env` (same as production); when the
+grants come from another checkout, that checkout's `.env` gap-fills.
+Values are never printed. Tests fail closed: any spawn error, auth
+failure, or timeout is a test failure with the underlying error in the
+message.
 
 ## Current state (2026-10-05, verified by live probes)
 

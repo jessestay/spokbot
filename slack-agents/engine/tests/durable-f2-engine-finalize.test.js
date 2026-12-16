@@ -49,8 +49,8 @@ function impl(rel, name) {
 
 const CH = 'C0ASH4TF604';
 const ENGINE_DIR = path.join(__dirname, '..');
-const HEALTH_PATH = path.join(ENGINE_DIR, '.agent-health.json');
-const VERIFY_PATH = path.join(ENGINE_DIR, '.directive-verify-state.json');
+const HEALTH_PATH = path.join(ENGINE_DIR, '..', '.state', '.agent-health.json');
+const VERIFY_PATH = path.join(ENGINE_DIR, '..', '.state', '.directive-verify-state.json');
 
 function snapshot(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } }
 function restore(p, content) {
