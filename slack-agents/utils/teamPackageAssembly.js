@@ -970,6 +970,52 @@ function isRecallOnlyResearch(n, taskText) {
   });
 }
 
+// US-FW-159: instruction echo. An artifact whose substantive
+// content is the leg's own instruction text copied back — re-run
+// 35's CCO file, whose two sentences are the original directive
+// and the leg's step sentence concatenated — is not a
+// deliverable, however real its fileWrite receipt is. The prior
+// echo rule (isEchoWrite, US-FW-089/090/104) compares the WHOLE
+// content against the task texts by normalized containment; an
+// artifact assembled from instruction sentences drawn from
+// DIFFERENT parts of the built leg task is never a contiguous
+// substring of either, so that rule cannot see it. This rule
+// judges sentence by sentence: framing, review-claim, and
+// claim-only sentences are set aside (other rules govern them),
+// and if every remaining substantive sentence (four or more
+// words) appears as a contiguous word run in the leg's own task
+// text or the assembly task text, the artifact produced nothing.
+// A genuine draft that quotes an instruction line still passes:
+// its produced sentences are not in the corpus, so not every
+// counted sentence echoes. No corpus (no task text anywhere) =
+// no judgement.
+function instructionEchoFor(n, taskText) {
+  const content = judgedContent(n);
+  if (!content) return null;
+  const corpusTexts = [];
+  if (n.taskText && n.taskText.trim()) corpusTexts.push(n.taskText);
+  if (typeof taskText === 'string' && taskText.trim() && taskText !== n.taskText) corpusTexts.push(taskText);
+  if (!corpusTexts.length) return null;
+  const corpusWords = corpusTexts.join('\n').toLowerCase().match(/[a-z0-9]+/g) || [];
+  if (!corpusWords.length) return null;
+  const corpusRun = ` ${corpusWords.join(' ')} `;
+  const counted = splitSentences(content)
+    .filter((s) => !isFramingSentence(s) && !isReviewClaimSentence(s) && !isClaimOnlySentence214(s))
+    .map((s) => ({ sentence: s, words: s.toLowerCase().match(/[a-z0-9]+/g) || [] }))
+    .filter((e) => e.words.length >= 4);
+  if (!counted.length) return null;
+  const echoes = counted.filter((e) => corpusRun.includes(` ${e.words.join(' ')} `));
+  if (echoes.length !== counted.length) return null;
+  return { sentence: echoes[0].sentence };
+}
+
+function findInstructionEcho(subResult, { taskText } = {}) {
+  const n = normalizeSubResult(subResult);
+  if (!n) return null;
+  if (n.status && n.status !== 'completed') return null;
+  return instructionEchoFor(n, taskText);
+}
+
 function judgeLegArtifact(subResult, { taskText } = {}) {
   const n = normalizeSubResult(subResult);
   if (!n) return { complete: true, reason: null };
@@ -981,6 +1027,10 @@ function judgeLegArtifact(subResult, { taskText } = {}) {
   }
   if (isFramingOnlyArtifact(n)) {
     return { complete: false, reason: 'artifact_framing_only' };
+  }
+  const echo = instructionEchoFor(n, taskText);
+  if (echo) {
+    return { complete: false, reason: 'instruction_echo', snippet: echo.sentence };
   }
   if (isDiaryNarrationArtifact(n)) {
     return { complete: false, reason: 'artifact_narration_diary' };
@@ -1520,4 +1570,6 @@ module.exports = {
   // US-FW-158.
   judgeLegResult,
   findFabricatedFetchFailure,
+  // US-FW-159.
+  findInstructionEcho,
 };
