@@ -2,6 +2,8 @@
 
 **The open-source AI team that verifies its own work. Your models, your machine, your team.**
 
+Using Spokbot, or reading the code to build your own version? A star tells me to keep building this in the open. Support options for going further are on the support page.
+
 Spokbot is a 24/7 AI executive team that runs real business operations on your own infrastructure — and is only allowed to call something done when the outcome verifies at the source.
 
 Spokbot is a persistent team of named AI agents with real roles that works around the clock the way a staffed company would: work is assigned as tickets, executed by the responsible agent, receipted, and audited against verified outcomes. You are the chairman. You make only the decisions only you can make; the team does the rest, and proves it. The same team — same personalities, memory, and skills — meets you on Slack, in Cursor, in Claude Desktop, or in any MCP-compatible assistant.
