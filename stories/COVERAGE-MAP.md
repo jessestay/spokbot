@@ -365,6 +365,8 @@ so instead of passing.
 | US-FW-154 | Product Hunt launch scheduling and assets (00:01 PT, night before) | — (authored Dec 15, 2026; no launch date exists) | `tests/harness/US-FW-154.test-harness.mjs` — RED-by-design | Vikunja 2105 · Card 2776 (authored under beta-readiness batch card 2776) |
 | US-FW-155 | Launch-day calendar block for Jesse (4+ hours, comment duty) | — (authored Dec 15, 2026; Jesse-only checklist item, not placed) | `tests/harness/US-FW-155.test-harness.mjs` — RED-by-design | Vikunja 2105 · Card 2776 (authored under beta-readiness batch card 2776) |
 | US-FW-156 | MCP connectivity suites run from a framework-only checkout | `slack-agents/engine/tests/mcp/*.connectivity.test.js` (cited; all 7 fail on the missing grants file in this tree) | `tests/harness/US-FW-156.test-harness.mjs` — RED-by-design | Vikunja 2105 · Card 2776 (authored under beta-readiness batch card 2776) |
+| US-FW-171 | Bot-to-bot live voice-call handoff between crew members, context carried across | — (authored Dec 21, 2026; capability not built, live-verification story) | `tests/harness/US-FW-171.test-harness.mjs` — RED-by-design | Vikunja 3007 · Card 3007 (per-story card, Dec 21, 2026 parity batch; program coverage 1978) |
+| US-FW-172 | Agent oversight: crew activity watched against task scope, off-task behaviour flagged and halted | — (authored Dec 21, 2026; capability not built, live-verification story) | `tests/harness/US-FW-172.test-harness.mjs` — RED-by-design | Vikunja 3008 · Card 3008 (per-story card, Dec 21, 2026 parity batch; program coverage 1978) |
 
 ## Instance store — spokbot-instance-jesse (3 stories)
 
