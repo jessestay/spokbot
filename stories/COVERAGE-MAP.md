@@ -488,3 +488,51 @@ full.
   promotion call and the 25 staged launch-content drafts. The
   41 RED-by-design harnesses are the backlog those gates draw
   from; nothing in this map claims them built.
+
+## Security sweep — Dec 22, 2026 (US-FW-176…188, registry US-231…243)
+
+Jesse's order (Dec 22, 2026, 01:54 MST): a guardrail against guardrail
+bypasses "and any other hack that bypasses guardrails," with user
+stories for every vulnerability or risk found. Thirteen stories, each
+with its BDD feature, its jest suite written tests-first, its
+criterion-evidence harness, and its four-way record (Vikunja task +
+Captain's Log card share one ID per story: 3073–3085). The full audit
+narrative lives in each story's Context; the table below is the index.
+
+| Story | Risk class | Verdict going in |
+| --- | --- | --- |
+| US-FW-176 | Guardrail authorization boundary (head item) | GAP — no authorization layer existed |
+| US-FW-177 | Embedded-instruction detection/enforcement | PARTIAL — US-FW-070/US-FW-122 detection only, never wired |
+| US-FW-178 | Slack intake identity | GAP — header text is forgeable, no identity check |
+| US-FW-179 | Cross-agent authority attenuation | GAP — delegation carries no authority record |
+| US-FW-180 | High-impact tool confinement | PARTIAL — US-DS-47/US-FW-122 cover narrow slices only |
+| US-FW-181 | Secret redaction at boundaries | GAP — redaction lived only in prose rules |
+| US-FW-182 | MCP server admission / supply chain | GAP — grants listing was the only admission |
+| US-FW-183 | Egress classification | GAP — sends unclassified; bans lived in prose |
+| US-FW-184 | Model-route data boundary | GAP — fallback could cross local→cloud silently |
+| US-FW-185 | Memory write provenance | GAP — memory writes carried no provenance |
+| US-FW-186 | Runaway / autonomy bounds | PARTIAL — US-FW-170/US-FW-174 per-leg only |
+| US-FW-187 | Config / grants integrity | GAP — nothing detected permission edits |
+| US-FW-188 | Directive intake / local-state integrity | GAP — intake records unsigned, perms unchecked |
+
+Covered without new stories (cited, not duplicated): US-FW-070
+(detection), US-FW-122 (credential proofs), US-FW-140/141/160–164
+(payload budgets), US-FW-165 (staging isolation), US-FW-170
+(deadlines), US-FW-173 (shadow live testing — the adversarial cycles
+this sweep's classes feed), US-FW-174/175 (payload ceilings),
+US-DS-47 (Worf verified fill), US-DS-33…38 (credential delegation).
+
+Known remainders from this sweep:
+
+1. **Tests are RED by design.** Every new jest suite requires a module
+   that does not exist yet, and every harness fails on its missing
+   module or wiring check (spot-verified for US-FW-176 and US-FW-177).
+   Implementation is picked up story by story; nothing in this sweep
+   changed production code.
+2. **Registry sync.** The production engine registry and
+   `tests/story-registry.json` gain US-231…243 at the registry
+   generator's next run, per the fixture's standing note (same state
+   as the US-FW-171/172 batch).
+3. **GitHub push.** The sweep is committed locally; push is blocked
+   from this machine (no stored GitHub credentials / SSH egress
+   limitation), the same known block recorded for earlier batches.
