@@ -1,0 +1,8 @@
+PASS status 
+PASS groupList
+FAIL integrationList — Your Postiz instance answered integrationList in a format this connection does not know, update the instance to the latest Postiz version
+FAIL postsListTool — Your Postiz instance answered postsListTool in a format this connection does not know, update the instance to the latest Postiz version
+PASS mediaListTool
+PASS integrationSchema
+PASS uploadFromUrlTool
+RESULT: FAIL — broken probes: integrationList, postsListTool

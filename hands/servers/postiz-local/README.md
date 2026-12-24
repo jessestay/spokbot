@@ -7,6 +7,7 @@ relay, no Postiz Public API in the path.**
 
 Story: `stories/US-FW-204-postiz-local-crew-tool.md`
 BDD: `features/us-fw-204-postiz-local-tool.feature`
+Instance-side half: the patches this tool depends on (the connector schema-compat shim and the local-auth patch) plus the connector health checks are versioned in-repo at `ops/postiz-instance-patches/` — the canonical source for the instance side of this integration.
 
 ## Why this exists
 

@@ -1,0 +1,8 @@
+PASS status 
+PASS groupList
+PASS integrationList — 9 integrations
+PASS postsListTool
+PASS mediaListTool
+PASS integrationSchema
+PASS uploadFromUrlTool
+RESULT: PASS — connector healthy against publisher.staynalive.com

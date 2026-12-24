@@ -1,0 +1,31 @@
+Postiz local-auth patch — verification evidence (Dec 23, 2026, ~20:30 MST)
+Instance: publisher.staynalive.com (container postiz, image postiz-app:queue-guardrail-20261130)
+All probes direct against the instance. Token value never printed; read from
+the server-side staged file into a shell variable for each probe.
+
+(a) REST API, GET /api/integrations/list
+    with local token (auth header)      -> 200
+    no credential                       -> 401
+    wrong plt_ token                    -> 401
+(b) Original auth paths untouched
+    freshly minted standard session JWT (AuthService.signJWT for Jesse's
+    user id, generated in-container, never printed) -> 200 on the same route
+    POST /api/auth/login, wrong password -> 400 (the route's normal
+    validation error; endpoint alive and behaving as before — a credentialed
+    login was not re-run because the password lives only in Jesse's vault)
+(c) Bundled-connector health check (~/workspace/tools/postiz-connector-health/check.py)
+    PASS status / groupList / integrationList (9 integrations) /
+    postsListTool / mediaListTool / integrationSchema — RESULT: PASS
+(d) MCP round-trip, POST /api/mcp, Authorization: Bearer <local token> ONLY
+    initialize -> OK (server "Postiz MCP" 1.0.0), 21 tools listed
+    integrationList -> 9 channels; Bluesky = cmwr2uzab0005s2bt16cp8f3f
+    integrationSchedulePostTool (type draft) -> postId cmy104urs0000ob75zakwv3c0
+    postsListTool -> draft read back, state DRAFT
+    deletePostTool -> deleted; re-list -> 0 matches. ROUND-TRIP: PASS
+
+Note: first probe round returned 502s from nginx — the backend was still
+booting after the container restart (it reports "Backend started
+successfully on port 3000" ~40s after the container health check turns
+green). All results above are from the second round against the fully
+booted backend. Unrelated pre-existing condition spotted: the Oracle host
+root disk is 100% full (145G used, ~238M free) — flagged for the parent.
