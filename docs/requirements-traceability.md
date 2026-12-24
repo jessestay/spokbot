@@ -133,3 +133,49 @@ What changed for traceability:
 - The instance store (`spokbot-instance-jesse/stories/`, 3
   stories) was reconciled in the same pass and has its own
   traceability document in that repo.
+
+## Section D — Worf build (Dec 23, 2026)
+
+Jesse's requirement, verbatim (Dec 23, 2026, 20:40 MST): Worf is an
+executing Spokbot agent, built as part of Spokbot and fully tested,
+and "All private data in Spokbot should go through worf first before
+deciding what to do with it."
+
+Traceability for that requirement:
+
+- **US-FW-205** (Worf roster agent) → `slack-agents/agents/worf.js`,
+  registry + routing wiring in `slack-agents/config.js`,
+  `slack-agents/engine/directivePoll.js`, `slack-agents/index.js`,
+  `slack-agents/utils/delegationHeader.js`,
+  `slack-agents/utils/naturalLanguageIntake.js`; evidence:
+  `slack-agents/tests/worf-agent.test.js` (green) and the Dec 23,
+  2026 live poller-path proof (a CEO directive to Worf executed the
+  remit and a real gate decision through the poller's own routing
+  path — header parse, target resolution, agent load, delegation
+  call — instead of dead-lettering).
+- **US-FW-206** (the gate) → `hands/servers/worf-gate/` (policy.json,
+  src/gateCore.js, index.js); evidence:
+  `hands/servers/worf-gate/tests/gateCore.test.js` and
+  `gateServer.test.js` (green), BDD in
+  `hands/servers/worf-gate/features/us-fw-206-worf-gate.feature`.
+- **US-FW-207** (fail-closed client + first wired flow) →
+  `hands/servers/worf-gate/src/gateClient.js`,
+  `slack-agents/utils/worfGateClient.js`, the startup gate check in
+  `hands/servers/postiz-local/index.js`; evidence:
+  `gateClient.test.js`, `slack-agents/tests/worf-gate-client.test.js`,
+  `hands/servers/postiz-local/tests/postizGateWiring.test.js` (all
+  green; postiz-local's pre-existing suites unregressed).
+- **US-FW-208** (identity guardrail) → mitigations inside the gate
+  core; evidence: `hands/servers/worf-gate/tests/gateIdentity.test.js`
+  (green). The residual risk (claimed roles are unverified) is stated
+  in the story and the gate README, never papered over.
+- **US-FW-209…213** (bypass guardrail, full coverage, Federation
+  decisions, unified Worf, retention/erasure) → filed with
+  criterion-evidence harnesses `tests/harness/US-FW-209…213` (RED by
+  design, per the Section A convention: a RED harness is the
+  traceability record for unbuilt scope).
+- Root probe: `tests/worfGateProbe.test.mjs` ties the build's cited
+  files, wiring, and fast suites into the framework root suite.
+- Four-way records: Vikunja tasks 3226–3234 (project 2), Captain's
+  Log cards 3235–3243 (project 45), cross-linked by story ID in each
+  story's Tracking block.

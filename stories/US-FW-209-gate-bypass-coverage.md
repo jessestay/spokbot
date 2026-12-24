@@ -1,0 +1,27 @@
+# US-FW-209 — Guardrail: gate bypass — an agent that never calls the gate leaves no trace (phase 2)
+
+**Story:** As a Spokbot operator, I want a coverage mechanism that can prove which private-data flows actually passed through Worf's gate — and flag the ones that did not — so that the gate cannot be quietly bypassed by an agent that simply never asks, and Jesse's rule is verified rather than assumed.
+
+**Difficulty:** 5 points. Sizing rationale: the mechanism is a static coverage lint over the crew codebase (which modules touch private-data classes, and whether each touch is preceded by a gate call through the US-FW-207 client) plus an audit-reconciliation check (every audited decision traces to a real flow; every inventoried flow has decisions) — no runtime change, but the inventory of what counts as a private-data touch must be designed carefully or the lint cries wolf until nobody reads it.
+
+**Tests:** `tests/harness/US-FW-209.test-harness.mjs` (criterion-evidence harness, node:test) — written tests-first (Nov 20 BDD/TDD rule); RED by design until this story is picked up: every check names a file or symbol this story pins, and fails while it does not exist. When the story is built, the harness turns green alongside the real suites it cites (`slack-agents/tests/worf-gate-coverage.test.js` for the lint, `slack-agents/tests/worf-gate-reconciliation.test.js` for the audit reconciliation).
+
+**Background:** The risk, stated plainly: the gate (US-FW-206) decides only for callers who ask, through the client (US-FW-207). Nothing in phase 1 physically prevents an agent from reading, storing, or forwarding private data without ever calling the gate — the bypass leaves no audit record, because the audit only records decisions that were requested. Phase 1 accepts this consciously: the one wired flow (postiz-local credential use) is load-bearing, Worf himself routes his remit through the gate, and the wired set is named honestly rather than implied to be everything. This story closes the gap in phase 2 with two mechanisms. A coverage lint keeps an inventory of private-data touchpoints in the crew codebase — modules that handle credentials, private messages, personal identifiers, or the other gated classes — and fails the build when a touchpoint has no gate call through the sanctioned client on its path; the gate-server locator override (a deployment-configuration seam in US-FW-207) is pinned by the same lint so a caller cannot quietly point the client at a substitute server that always allows. An audit-reconciliation check runs over the gate's audit log and the inventory: a flow with decisions is expected, a flow with none is a finding, and a decision claimed by a role with no matching real work is a finding (the spoofing tripwire that pairs with US-FW-208). Until this story lands, no report may claim gate coverage beyond the flows actually wired — the claim discipline is part of the guardrail.
+
+**Acceptance criteria:**
+
+1. Given the crew codebase, When the coverage lint runs, Then it enumerates every module in the private-data touchpoint inventory and reports, for each, whether a gate call through the sanctioned client (US-FW-207) guards its private-data path — a touchpoint with no gate call fails the lint by name.
+2. Given a caller that points the gate client at a substitute server through the locator override outside the deployment's pinned configuration, When the coverage lint runs, Then the lint fails it by name — the locator is configuration, never a per-call choice.
+3. Given the gate's audit log and the touchpoint inventory, When the reconciliation check runs, Then every inventoried flow shows at least one decision in the audit window or is reported as a no-decisions finding, and every audited decision attributed to a role is checked against that role's real activity or reported as an unmatched-claim finding.
+4. Given a new module that handles a gated data class, When it is added without a gate call, Then the coverage lint fails on the next run — coverage is a property the build enforces, not a list a human remembers to update; the inventory is derived from the code (imports, class references, client usage), not hand-maintained.
+5. Given this story is not yet built, When any status report describes gate coverage, Then it names only the flows actually wired (phase 1: postiz-local credential use and Worf's own remit) — claiming broader coverage before this story lands is itself a defect this criterion exists to catch.
+
+## Scope guard
+
+This story is FILED, not built, in the Dec 23, 2026 Worf build: phase 1 (US-FW-205 through US-FW-208) wires the proof flow and names this gap honestly. This story does NOT retrofit the agents (the per-agent wiring sweep is US-FW-210, which depends on this story's inventory), and it does NOT add runtime blocking — its teeth are the build gate and the reconciliation report.
+
+## Tracking
+
+- GitHub: `stories/US-FW-209-gate-bypass-coverage.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot. Tests: `tests/harness/US-FW-209.test-harness.mjs` (RED by design until pickup).
+- Vikunja: task 3230 (project 2, MACF/Spokbot) — the execution task for this story, cross-linked to the story, the harness, and card 3239.
+- Captain's Log: card 3239 (project 45) — this story's card, cross-linked to Vikunja task 3230. Parent context: card 3236 (US-FW-206, the gate) and card 3237 (US-FW-207, the client whose locator this story pins).

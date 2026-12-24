@@ -1,0 +1,27 @@
+# US-FW-208 — Guardrail: requester identity at the gate — a claimed role is not proof
+
+**Story:** As a Spokbot operator, I want the gate's identity limits stated, enforced where they can be, and visible where they cannot, so that a crew agent (or anything that can spawn the gate) cannot obtain a softer decision by simply claiming a more trusted role — above all, cannot obtain an owner-class decision by claiming to be the owner.
+
+**Difficulty:** 3 points. Sizing rationale: the phase-1 mitigations are small and deterministic (unknown roles deny, owner claims from agent callers never unlock owner-only classes, every audit record carries the claimed identity so misuse is visible); the deep fix — verified requester identity via the per-role token seam the hands already run — is scoped here as criteria for the follow-on work and deliberately not half-built.
+
+**Tests:** `tests/worfGateProbe.test.mjs` (framework probe: cited files exist, roster wiring present, and the gate's fast offline suites pass) plus `hands/servers/worf-gate/tests/gateIdentity.test.js` (node:test) — written tests-first (Nov 20 BDD/TDD rule); RED until the mitigations land. The suite pins: an unknown role is denied even for a harmless-looking request; a request claiming the owner role for an owner-only class, arriving through the agent-facing decision path, escalates instead of allowing (owner decisions are honored only on the owner-marked path defined below); Worf's owner-directive allowance requires the explicit flag and never extends to forward or publish; and every audit record carries the claimed requester role and the owner-directive flag, so a spoofed claim is permanently visible in the record.
+
+**Background:** The risk, stated plainly: in phase 1 the gate learns the requester's role from the request itself. Any process that can spawn the gate can claim any role, so the decision matrix (US-FW-206) is only as strong as that claim. Three things keep this honest in phase 1. First, the blast radius is bounded by design: the gate never holds or moves values — a spoofed allow lets a caller proceed to data it must still reach through its own grants, role gates, and the data's own home (the hands' role-token gate is untouched and independent). Second, the highest-value classes are hardened anyway: owner-only classes (banking, tax-ids, health) never allow on a bare owner claim through the agent-facing path — they escalate to Jesse, which is the safe failure direction — and Worf's steward allowance for those classes requires an explicit owner-directive flag and excludes forward and publish outright. Third, every decision is audited with the claimed identity, so a spoof is not silent: the record shows who was claimed, and reconciliation (US-FW-209/US-FW-210) can catch a claim no real directive supports. The full fix — the gate verifying a per-role token the way the hands verify `MACF_ROLE_TOKEN`, so a role claim must be proven — is the follow-on this story scopes but does not build.
+
+**Acceptance criteria:**
+
+1. Given a decision request claiming a role the policy does not know, When the gate decides, Then the decision is deny with the unknown-role reason, whatever class or action was requested — an unrecognized identity gets nothing, not even a public-class allow.
+2. Given a decision request claiming the owner role for an owner-only class through the standard decision path, When the gate decides, Then the decision is escalate, not allow — the standard path treats an owner claim as unverified by construction.
+3. Given a decision request from Worf for an owner-only class with the owner-directive flag set, When the action is read, store, or delete, Then the decision is allow and the audit record shows both the flag and Worf's claimed role; When the action is forward or publish, Then the decision is escalate even with the flag — some actions never ride a flag.
+4. Given any decision the gate makes, When the audit record is written, Then it carries the claimed requester role and the owner-directive flag exactly as presented, so the record can later convict a claim that no real directive supports.
+5. Given this story's mitigations are in place, When the gate's documentation is read, Then the residual risk is stated in plain words — role claims are unverified in phase 1, the verified-identity follow-on (per-role tokens at the gate, mirroring the hands' role-token seam) is named, and no text anywhere claims the gate authenticates its callers.
+
+## Scope guard
+
+This story does NOT build verified requester identity (per-role tokens at the gate) — it scopes it and hardens phase 1 around its absence. It does NOT change the decision matrix for known crew roles on non-owner classes (US-FW-206), and it does NOT treat the audit as an authentication mechanism: the audit makes spoofing visible, not impossible, and the story says so.
+
+## Tracking
+
+- GitHub: `stories/US-FW-208-gate-requester-identity.md` — canonical store in the Spokbot framework tree; repo of record https://github.com/jessestay/spokbot. Tests: `hands/servers/worf-gate/tests/gateIdentity.test.js`.
+- Vikunja: task 3229 (project 2, MACF/Spokbot) — the execution task for this story, cross-linked to the story, the tests, and card 3238.
+- Captain's Log: card 3238 (project 45) — this story's delivery card, cross-linked to Vikunja task 3229. Parent context: card 3236 (US-FW-206, the gate this guardrail hardens).

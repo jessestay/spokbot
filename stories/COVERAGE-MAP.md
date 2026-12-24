@@ -536,3 +536,53 @@ Known remainders from this sweep:
 3. **GitHub push.** The sweep is committed locally; push is blocked
    from this machine (no stored GitHub credentials / SSH egress
    limitation), the same known block recorded for earlier batches.
+
+## Worf build — Dec 23, 2026 (US-FW-205…213)
+
+Jesse's direction (Dec 23, 2026, 20:40 MST): "That should be a build
+that is part of Spokbot and fully tested. All private data in Spokbot
+should go through worf first before deciding what to do with it." A
+routing audit the same evening had proved Worf did not exist as an
+executing agent: the directive poller routed to eleven roster agents
+and Worf was not among them, the Oracle-host steward service only
+scans and reports, and the desktop steward acts only when invoked.
+Phase 1 was built in the Dec 23 run; phases 2+ and the second
+guardrail are filed with RED-by-design harnesses.
+
+| Story | Scope | State |
+| --- | --- | --- |
+| US-FW-205 | Worf as a roster agent (routing, registry, poller, remit) | BUILT — jest suite green; live poller-path proof executed |
+| US-FW-206 | The private-data gate (policy engine, MCP hand, sealed audit) | BUILT — core + server suites green (28 tests with US-FW-208) |
+| US-FW-207 | Fail-closed gate client + postiz-local proof wiring | BUILT — client suites + wiring suite green; postiz suites unregressed |
+| US-FW-208 | Guardrail: requester identity at the gate | BUILT (phase-1 mitigations) — identity suite green; verified identity scoped, not built |
+| US-FW-209 | Guardrail: gate bypass / coverage lint + audit reconciliation | FILED — harness RED by design (Vikunja 3230, card 3239) |
+| US-FW-210 | Phase 2: gate coverage for every agent and data class | FILED — harness RED by design (Vikunja 3231, card 3240) |
+| US-FW-211 | Phase 2: Federation sharing decisions through Worf | FILED — harness RED by design (Vikunja 3232, card 3241) |
+| US-FW-212 | Phase 2: one Worf — crew gate and desktop steward share one policy core | FILED — harness RED by design (Vikunja 3233, card 3242) |
+| US-FW-213 | Phase 2: retention and erasure decisions through the gate | FILED — harness RED by design (Vikunja 3234, card 3243) |
+
+Four-way records for the built stories: Vikunja tasks 3226–3229 and
+Captain's Log cards 3235–3238 (project 2 / project 45). Tests were
+written first and run RED before implementation (module-missing
+failures across all suites; the wiring suite failed AC7–AC9 while its
+AC10 regression pin on the pre-existing role gate passed), then GREEN
+after: 28 gate tests, 5 client tests, 28 postiz-local tests across
+its three suites, 16 jest tests for the agent and crew client, 110
+regression tests in the surrounding suites, and the root probe
+(`tests/worfGateProbe.test.mjs`, 4 tests).
+
+Known remainders from this build:
+
+1. **Grants registration.** `worf-gate` is not yet registered in
+   `hands/grants.example.json` — that file is mid-reformat in another
+   workstream's uncommitted change, and the gate client spawns the
+   gate by path, so nothing in phase 1 depends on the registry. The
+   entry (server registration + grant to all roles) is recorded in
+   US-FW-207's scope guard so it lands with or after the reformat.
+2. **Coverage is one flow, honestly.** Only postiz-local's credential
+   use and Worf's own remit route through the gate. US-FW-209/210
+   close the rest; no report may claim broader coverage until they
+   land (US-FW-209 criterion 5).
+3. **GitHub push.** Committed locally on main; push is blocked from
+   this machine (the standing GitHub-auth block), the same as every
+   Dec 23 batch.
