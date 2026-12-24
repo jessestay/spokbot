@@ -42,6 +42,7 @@ const AGENT_DISPLAY_NAMES = {
   lawyer: 'Lawyer',
   facebook: 'Facebook',
   hr: 'HR',
+  worf: 'Worf',
 };
 
 function classifyNaturalMessage({ text, user, botUserId } = {}) {

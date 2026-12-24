@@ -196,7 +196,7 @@ function matchVerifier(text) {
   return null;
 }
 
-const AGENT_IDS = ['execPM', 'cmo', 'cco', 'cfo', 'cro', 'cto', 'cuxo', 'jobcoach', 'lawyer', 'facebook', 'hr'];
+const AGENT_IDS = ['execPM', 'cmo', 'cco', 'cfo', 'cro', 'cto', 'cuxo', 'jobcoach', 'lawyer', 'facebook', 'hr', 'worf'];
 const loadedAgents = {};
 
 function loadState() { return loadPollState(STATE_PATH); }

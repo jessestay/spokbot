@@ -39,6 +39,7 @@ const WRAP_DISPLAY_NAMES = {
   lawyer: 'Lawyer',
   facebook: 'Facebook',
   hr: 'HR',
+  worf: 'Worf',
 };
 
 // US-FW-075 (US-155): guarantee a text is in a form its target

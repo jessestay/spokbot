@@ -29,7 +29,7 @@ const app = new App({
   logLevel: process.env.LOG_LEVEL || 'info',
 });
 
-// ─── Load all 11 agent modules ─────────────────────────────────────────────────
+// ─── Load all 12 agent modules ─────────────────────────────────────────────────
 const execPM   = require('./agents/execPM');
 const cmo      = require('./agents/cmo');
 const cco      = require('./agents/cco');
@@ -41,6 +41,7 @@ const cfo      = require('./agents/cfo');
 const cto      = require('./agents/cto');
 const facebook = require('./agents/facebook');
 const hr       = require('./agents/hr');
+const worf     = require('./agents/worf');
 
 // Map agentId → module (for delegation routing)
 const AGENT_MODULES = {
@@ -55,6 +56,7 @@ const AGENT_MODULES = {
   cto,
   facebook,
   hr,
+  worf,
 };
 
 // ─── Channel → Primary Agent routing ─────────────────────────────────────────
@@ -390,7 +392,7 @@ async function start() {
   // Wire delegation module so agents can relay in-process
   delegation.init(AGENT_MODULES, DELEGATION_TARGETS);
 
-  // Initialize all 11 agents (registers cron jobs, captures app.client)
+  // Initialize all 12 agents (registers cron jobs, captures app.client)
   execPM.init(app);
   cmo.init(app);
   cco.init(app);
@@ -402,8 +404,9 @@ async function start() {
   cto.init(app);
   facebook.init(app);
   hr.init(app);
+  worf.init(app);
 
-  console.log('✅ All 11 Spokbot agents initialized');
+  console.log('✅ All 12 Spokbot agents initialized');
 
   // Open WebSocket connection to Slack
   await app.start();
