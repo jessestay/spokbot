@@ -144,7 +144,7 @@ test('AC11: startup refuses a permitted role with a wrong role token', async () 
   assert.match(s.stderr(), /REFUSED/);
 });
 
-test('serves as postiz-local and lists exactly the six registered tools in order', async () => {
+test('serves as postiz-local and lists exactly the seven registered tools in order', async () => {
   const s = startServer(ROLE_ENV);
   try {
     const init = await s.initialize();
@@ -154,6 +154,7 @@ test('serves as postiz-local and lists exactly the six registered tools in order
       'postiz_list_channels',
       'postiz_list_groups',
       'postiz_list_posts',
+      'postiz_get_post',
       'postiz_create_post',
       'postiz_upload_media',
       'postiz_delete_post',

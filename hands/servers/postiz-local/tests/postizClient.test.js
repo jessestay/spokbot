@@ -344,8 +344,224 @@ test('AC9: uploadMedia posts multipart form data with the file in the file field
 // ─── AC10: delete ───────────────────────────────────────────────────────────
 
 test('AC10: deletePost issues DELETE /posts/<group> with the group URL-escaped', async () => {
-  const { client, calls } = clientWith(() => okJson({ deleted: true }));
+  const { client, calls } = clientWith(() => okJson({ id: 'post-1' }));
   await client.deletePost('grp/with space');
   assert.equal(calls[0].init.method, 'DELETE');
   assert.equal(calls[0].url, `${BASE}/posts/grp%2Fwith%20space`);
+});
+
+// ─── Regression (Dec 23, 2026, follow-up): response/list shapes ────────────
+// Escape: the client was written against ASSUMED response shapes. The live
+// proof (AC13) then showed the instance's real contract, read from the
+// instance's own source (apps/backend + libraries/nestjs-libraries) and
+// confirmed against captured live responses:
+//
+//  - POST /posts/ returns an ARRAY of {postId, integration} — there is NO
+//    group id in the create response (posts.service.ts createPost pushes
+//    {postId: posts[0].id, integration}). The group is learned from
+//    GET /posts/:id, whose editor shape carries `group` at the top level.
+//  - GET /posts/list returns MINIFIED keys (libraries/helpers
+//    posts.list.minify.ts): envelope p/t/pg/l/hm; item i/c/d/u/ri/s/g/tg/n;
+//    integration i/pi/n/p; tag wrapper {t:{i/n/c/o/ca/ua/da}}. The client
+//    expands them back to full names, exactly as the instance's own
+//    frontend expandPostsList does.
+//  - The list repository hides every non-published post whose publishDate
+//    is in the past (posts.repository.ts getPostsList: publishDate >= now
+//    unless state=published) — so a draft created "now" never appears in
+//    the list. GET /posts/:id and GET /posts/group/:group carry no such
+//    filter, and the calendar route GET /posts/?startDate&endDate lists
+//    drafts of any date inside the range.
+//  - DELETE /posts/:group answers HTTP 200 with {error: true} when the
+//    group matched nothing (posts.service.ts deletePost) — a silent
+//    success the old client returned as-is, which is how deletes were
+//    "confirmed" while the draft stayed on the instance.
+//
+// The fixtures below are modeled on responses captured live from the
+// instance on Dec 23, 2026 (ids/content trimmed, shapes byte-faithful).
+
+const LIST_PAGE_MINIFIED = {
+  p: [
+    {
+      i: 'cmx4fcfyd000nob8brjb96qo2',
+      c: 'a queued post',
+      d: '2026-12-29T20:15:00.000Z',
+      u: null,
+      ri: null,
+      s: 'QUEUE',
+      iv: null,
+      g: '61b2eae9-06bd-4dcc-93bd-59ed1396d834',
+      cm: 'API',
+      tg: [{ t: { i: 'tag-1', n: 'launch', c: '#ff0000', o: 'org-1', ca: '2026-01-01T00:00:00.000Z', ua: '2026-01-01T00:00:00.000Z', da: null } }],
+      n: { i: 'int-ig', pi: 'instagram', n: 'Insta', p: 'https://img.example/p.webp' },
+    },
+  ],
+  t: 1,
+  pg: 0,
+  l: 100,
+  hm: false,
+};
+
+test('REG2: listPosts expands the minified list page to full key names', async () => {
+  const { client } = clientWith(() => okJson(LIST_PAGE_MINIFIED));
+  const out = await client.listPosts({ page: 0, limit: 100, state: 'all' });
+  assert.equal(out.total, 1);
+  assert.equal(out.page, 0);
+  assert.equal(out.limit, 100);
+  assert.equal(out.hasMore, false);
+  assert.equal(out.posts.length, 1);
+  const item = out.posts[0];
+  assert.equal(item.id, 'cmx4fcfyd000nob8brjb96qo2');
+  assert.equal(item.content, 'a queued post');
+  assert.equal(item.publishDate, '2026-12-29T20:15:00.000Z');
+  assert.equal(item.releaseURL, null);
+  assert.equal(item.releaseId, null);
+  assert.equal(item.state, 'QUEUE');
+  assert.equal(item.intervalInDays, null);
+  assert.equal(item.group, '61b2eae9-06bd-4dcc-93bd-59ed1396d834');
+  assert.equal(item.creationMethod, 'API');
+  assert.deepEqual(item.integration, {
+    id: 'int-ig',
+    providerIdentifier: 'instagram',
+    name: 'Insta',
+    picture: 'https://img.example/p.webp',
+  });
+  assert.deepEqual(item.tags, [
+    {
+      tag: {
+        id: 'tag-1',
+        name: 'launch',
+        color: '#ff0000',
+        orgId: 'org-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        deletedAt: null,
+      },
+    },
+  ]);
+});
+
+test('REG2: listPostsInRange issues GET /posts/ with the date range and expands items', async () => {
+  const draftItem = {
+    i: 'draft-1',
+    c: 'postiz-local live verification draft — not public, deleted by the same test',
+    d: '2026-12-24T03:51:00.363Z',
+    u: null,
+    ri: null,
+    s: 'DRAFT',
+    iv: null,
+    g: '8823c932-6163-44f1-889f-c4b2ee9cd3bb',
+    cm: 'WEB',
+    tg: [],
+    n: { i: 'int-bsky', pi: 'bluesky', n: 'Bluesky', p: 'https://img.example/b.webp' },
+  };
+  const { client, calls } = clientWith(() => okJson({ p: [draftItem] }));
+  const out = await client.listPostsInRange({
+    startDate: '2026-12-23T00:00:00.000Z',
+    endDate: '2026-12-24T12:00:00.000Z',
+  });
+  const url = new URL(calls[0].url);
+  assert.equal(url.pathname, '/api/posts/');
+  assert.equal(url.searchParams.get('startDate'), '2026-12-23T00:00:00.000Z');
+  assert.equal(url.searchParams.get('endDate'), '2026-12-24T12:00:00.000Z');
+  assert.equal(out.posts.length, 1);
+  assert.equal(out.posts[0].id, 'draft-1');
+  assert.equal(out.posts[0].state, 'DRAFT');
+  assert.equal(out.posts[0].group, '8823c932-6163-44f1-889f-c4b2ee9cd3bb');
+});
+
+test('REG2: createPost returns the instance array of {postId, integration} — no group id', async () => {
+  const created = [{ postId: 'cmy10xyrf0002ob754qrb1f5y', integration: 'int-bsky' }];
+  const { client } = clientWith(() => okJson(created));
+  const out = await client.createPost({
+    type: 'draft',
+    date: '2026-12-31T15:00:00.000Z',
+    integrationId: 'int-bsky',
+    content: 'shape check',
+  });
+  assert.deepEqual(out, created);
+  assert.equal(out[0].group, undefined, 'the create response carries no group id');
+});
+
+// Editor shape as captured live from GET /posts/:id (fields trimmed).
+const EDITOR_POST = {
+  group: '8823c932-6163-44f1-889f-c4b2ee9cd3bb',
+  posts: [
+    {
+      id: 'cmy10xyrf0002ob754qrb1f5y',
+      state: 'DRAFT',
+      publishDate: '2026-12-24T03:51:00.363Z',
+      integrationId: 'int-bsky',
+      content: 'postiz-local live verification draft — not public, deleted by the same test',
+      group: '8823c932-6163-44f1-889f-c4b2ee9cd3bb',
+      settings: '{"__type":"bluesky"}',
+      image: [],
+      tags: [],
+      integration: {
+        id: 'int-bsky',
+        name: 'Bluesky',
+        picture: 'https://img.example/b.webp',
+        providerIdentifier: 'bluesky',
+        profile: 'stay.bsky.social',
+      },
+    },
+  ],
+  integrationPicture: 'https://img.example/b.webp',
+  integration: 'int-bsky',
+  settings: { __type: 'bluesky' },
+};
+
+test('REG2: getPost issues GET /posts/<id> and returns the editor shape carrying the group', async () => {
+  const { client, calls } = clientWith(() => okJson(EDITOR_POST));
+  const out = await client.getPost('cmy10xyrf0002ob754qrb1f5y');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/posts/cmy10xyrf0002ob754qrb1f5y`);
+  assert.equal(out.group, '8823c932-6163-44f1-889f-c4b2ee9cd3bb');
+  assert.equal(out.posts[0].state, 'DRAFT');
+});
+
+test('REG2: getPost on a deleted or unknown post surfaces the instance 404', async () => {
+  const { client } = clientWith(() => ({ status: 404, body: 'Post not found' }));
+  await assert.rejects(
+    () => client.getPost('gone'),
+    (err) => {
+      assert.ok(err instanceof PostizApiError, 'api error type');
+      assert.equal(err.status, 404);
+      return true;
+    },
+  );
+});
+
+test('REG2: getPostsByGroup issues GET /posts/group/<group>', async () => {
+  const payload = { ...EDITOR_POST, siblings: [] };
+  const { client, calls } = clientWith(() => okJson(payload));
+  const out = await client.getPostsByGroup('8823c932-6163-44f1-889f-c4b2ee9cd3bb');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(calls[0].url, `${BASE}/posts/group/8823c932-6163-44f1-889f-c4b2ee9cd3bb`);
+  assert.equal(out.group, EDITOR_POST.group);
+});
+
+test('REG2: deletePost throws when the instance answers {error: true} (nothing was deleted)', async () => {
+  const { client, calls } = clientWith(() => okJson({ error: true }));
+  await assert.rejects(
+    () => client.deletePost('no-such-group'),
+    (err) => {
+      assert.ok(err instanceof PostizApiError, 'api error type');
+      assert.match(err.message, /no post|nothing/i);
+      return true;
+    },
+  );
+  assert.equal(calls.length, 1, 'exactly one delete attempt');
+});
+
+test('REG2: deletePostById resolves the group through getPost, then deletes by group', async () => {
+  const { client, calls } = clientWith((call) => {
+    if (call.init.method === 'GET') return okJson(EDITOR_POST);
+    return okJson({ id: 'cmy10xyrf0002ob754qrb1f5y' });
+  });
+  const out = await client.deletePostById('cmy10xyrf0002ob754qrb1f5y');
+  assert.deepEqual(out, { id: 'cmy10xyrf0002ob754qrb1f5y' });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, `${BASE}/posts/cmy10xyrf0002ob754qrb1f5y`);
+  assert.equal(calls[1].init.method, 'DELETE');
+  assert.equal(calls[1].url, `${BASE}/posts/8823c932-6163-44f1-889f-c4b2ee9cd3bb`);
 });
