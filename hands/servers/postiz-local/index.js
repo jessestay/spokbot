@@ -288,8 +288,44 @@ function summarize(name, result) {
   return 'ok';
 }
 
+// ─── Worf gate (US-FW-207) ──────────────────────────────────────────────────
+// This server acts on a credential (POSTIZ_LOCAL_TOKEN). Before it
+// serves a single tool call, it asks Worf's private-data gate for a
+// use-credential decision on that reference. Only an explicit allow
+// lets startup continue: a deny, an escalation, or an unreachable gate
+// refuses the start, exactly as fail-closed as the role gate above.
+// The gate's own audit records the decision; the token value is never
+// part of the request — the gate sees the reference name only.
+async function checkGate(role) {
+  const { WorfGateClient } = require('../worf-gate/src/gateClient');
+  const gate = new WorfGateClient({
+    serverPath: process.env.WORF_GATE_SERVER_PATH || undefined,
+    auditPath: process.env.WORF_GATE_AUDIT_PATH || undefined,
+    policyPath: process.env.WORF_GATE_POLICY_PATH || undefined,
+  });
+  try {
+    const { proceed, decision } = await gate.gateAllows({
+      requesterRole: role,
+      dataRef: 'POSTIZ_LOCAL_TOKEN',
+      dataClass: 'credentials',
+      action: 'use-credential',
+      purpose: 'postiz-local crew tool calls to the self-hosted Postiz instance',
+      destination: 'internal',
+    });
+    if (!proceed) {
+      console.error(
+        `[postiz-local] REFUSED: Worf gate decision is ${decision.decision} (${decision.reason}) — the gate must allow credential use before this server starts`,
+      );
+      process.exit(2);
+    }
+  } finally {
+    await gate.close().catch(() => {});
+  }
+}
+
 async function main() {
   const role = checkRole();
+  await checkGate(role);
   const client = new PostizClient({});
   const server = new Server(
     { name: 'postiz-local', version: '1.0.0' },

@@ -81,11 +81,24 @@ the server-side gate). No code change.
 Every tool call is audit-logged to `hands/logs/postiz-local-audit.log`
 (tool, argument keys only, outcome, short summary).
 
+## Worf gate (US-FW-207)
+
+After the role gate passes and before the server serves, startup asks
+**Worf's private-data gate** (`hands/servers/worf-gate`) for a
+use-credential decision on the `POSTIZ_LOCAL_TOKEN` reference — the
+first flow wired through the gate, per Jesse's rule that all private
+data in Spokbot goes through Worf first. Only an explicit allow lets
+startup continue: a deny, an escalation, or an unreachable gate
+refuses the start (exit 2, naming the gate). The gate sees the
+reference name only, never the token value, and its audit records the
+decision.
+
 ## Tests
 
 ```
 node --test hands/servers/postiz-local/tests/postizClient.test.js   # mocked instance: auth seam + request shapes
 node --test hands/servers/postiz-local/tests/postizServer.test.js   # real server over stdio: role gate + tool list
+node --test hands/servers/postiz-local/tests/postizGateWiring.test.js  # US-FW-207: gate allow/deny/unreachable at startup
 POSTIZ_LOCAL_TOKEN=… node --test hands/servers/postiz-local/tests/postizLive.test.js  # opt-in live proof (skips without the token)
 ```
 
