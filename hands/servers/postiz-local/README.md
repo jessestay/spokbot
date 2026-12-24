@@ -31,9 +31,23 @@ channels, posts, media — over the instance's local routes.
 | `postiz_list_channels` | `GET /integrations/list` |
 | `postiz_list_groups` | `GET /integrations/customers` |
 | `postiz_list_posts` | `GET /posts/list` |
+| `postiz_get_post` | `GET /posts/:id` |
 | `postiz_create_post` | `POST /posts/` — type `draft` \| `schedule` \| `now` |
 | `postiz_upload_media` | `POST /media/upload-server` (multipart, field `file`) |
-| `postiz_delete_post` | `DELETE /posts/:group` |
+| `postiz_delete_post` | `DELETE /posts/:group` (give it a post id or a group id) |
+
+Instance contract notes (read from the instance's own source, Dec 23,
+2026 — the shapes the first live proof got wrong by assuming):
+
+- **Create returns `[{postId, integration}]`** — an array, and no group
+  id. Get the group from `postiz_get_post` (its result carries `group`).
+- **The list hides past-dated drafts.** `GET /posts/list` only lists
+  non-published posts dated now or later, so a draft whose date has
+  passed never appears there; read it back by id instead. List responses
+  travel with minified keys; the client expands them to full names.
+- **Delete answers `{error: true}` (HTTP 200) when a group matches
+  nothing.** The client surfaces that as an error — a delete that
+  deleted nothing is never reported as success.
 
 ## Auth — one seam, fail closed
 

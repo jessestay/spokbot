@@ -122,7 +122,9 @@ const TOOLS = [
   {
     name: 'postiz_list_posts',
     description:
-      'List posts on the Postiz instance, newest pages first. state: all | scheduled | draft | published.',
+      'List posts on the Postiz instance. state: all | scheduled | draft | published. ' +
+      'Note the instance only lists non-published posts dated now or later — a draft whose ' +
+      'date has passed will not appear here; read it with postiz_get_post instead.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -139,6 +141,20 @@ const TOOLS = [
         },
         customer: { type: 'string', description: 'Optional group (customer) id to filter by.' },
       },
+    },
+  },
+  {
+    name: 'postiz_get_post',
+    description:
+      'Read one post back from the Postiz instance by its post id (the postId postiz_create_post returns). ' +
+      'Works for drafts of any date, and the result carries the post group id. ' +
+      'A deleted or unknown id errors with the instance 404.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        post_id: { type: 'string', description: 'Post id, from postiz_create_post or postiz_list_posts.' },
+      },
+      required: ['post_id'],
     },
   },
   {
@@ -171,6 +187,17 @@ const TOOLS = [
           type: 'object',
           description: 'Optional per-channel settings object, passed through to the instance.',
         },
+        short_link: {
+          type: 'boolean',
+          description:
+            'Optional: shorten links in the post. The instance requires this field on create; defaults to false.',
+        },
+        tags: {
+          type: 'array',
+          description:
+            'Optional post tags, passed through to the instance (array of {value, label} objects). The instance requires this field on create; defaults to [].',
+          items: { type: 'object' },
+        },
       },
       required: ['integration_id', 'content'],
     },
@@ -190,13 +217,16 @@ const TOOLS = [
   {
     name: 'postiz_delete_post',
     description:
-      'Delete a post (a whole post group) from the Postiz instance by its group id, as returned by postiz_create_post or postiz_list_posts.',
+      'Delete a post (its whole post group) from the Postiz instance. Give post_id — the id ' +
+      'postiz_create_post returns — and the tool resolves the group itself; or give a group id ' +
+      'directly (as shown by postiz_list_posts or postiz_get_post). Deleting a group that matches ' +
+      'nothing is an error, never a silent success.',
     inputSchema: {
       type: 'object',
       properties: {
-        group: { type: 'string', description: 'Post group id.' },
+        post_id: { type: 'string', description: 'Post id, from postiz_create_post. Resolved to its group before deleting.' },
+        group: { type: 'string', description: 'Post group id. Use post_id instead when you have it.' },
       },
-      required: ['group'],
     },
   },
 ];
@@ -215,6 +245,8 @@ async function dispatch(client, name, args) {
         integrations: args.integrations,
         customer: args.customer,
       });
+    case 'postiz_get_post':
+      return client.getPost(args.post_id);
     case 'postiz_create_post':
       return client.createPost({
         type: args.type || 'draft',
@@ -223,6 +255,8 @@ async function dispatch(client, name, args) {
         content: args.content,
         images: args.images || [],
         settings: args.settings || {},
+        shortLink: args.short_link,
+        tags: args.tags,
       });
     case 'postiz_upload_media': {
       const filePath = args.file_path;
@@ -233,14 +267,19 @@ async function dispatch(client, name, args) {
       return client.uploadMedia({ data, filename, contentType });
     }
     case 'postiz_delete_post':
-      return client.deletePost(args.group);
+      if (args.post_id) return client.deletePostById(args.post_id);
+      if (args.group) return client.deletePost(args.group);
+      throw new Error('postiz_delete_post: post_id or group is required');
     default:
       throw new Error(`unknown tool: ${name}`);
   }
 }
 
 function summarize(name, result) {
-  if (Array.isArray(result)) return `${result.length} item(s)`;
+  if (Array.isArray(result)) {
+    if (result[0] && result[0].postId) return `post ${result[0].postId}`;
+    return `${result.length} item(s)`;
+  }
   if (result && typeof result === 'object') {
     if (result.group) return `group ${result.group}`;
     if (result.id) return `id ${result.id}`;
