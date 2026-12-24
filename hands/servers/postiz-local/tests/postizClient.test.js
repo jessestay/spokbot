@@ -255,6 +255,70 @@ test('AC8: an unknown post type is rejected before any network call', async () =
   assert.equal(calls.length, 0);
 });
 
+// ─── Regression (Dec 23, 2026): create-body required fields ─────────────────
+// Escape: the unit suite mocked responses and never validated the OUTGOING
+// payload shape against the instance's rules, so this only surfaced in the
+// live suite (AC13) once the token existed. The instance validates POST
+// /posts/ strictly: top-level `shortLink` (boolean) and `tags` (array) are
+// required with no server-side default. The pre-fix client omitted both and
+// every live create failed HTTP 400: "shortLink should not be null or
+// undefined / shortLink must be a boolean value / tags should not be null
+// or undefined / tags must be an array". These tests pin the outgoing body.
+
+test('REG: createPost body carries shortLink (boolean) and tags (array) defaults', async () => {
+  const { client, calls } = clientWith(() => okJson({ group: 'g' }));
+  await client.createPost({
+    type: 'draft',
+    date: '2026-12-24T15:00:00.000Z',
+    integrationId: 'int-1',
+    content: 'shape check',
+  });
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(typeof body.shortLink, 'boolean', 'shortLink is present and a boolean');
+  assert.equal(body.shortLink, false, 'shortLink defaults to false');
+  assert.ok(Array.isArray(body.tags), 'tags is present and an array');
+  assert.deepEqual(body.tags, [], 'tags defaults to an empty array');
+});
+
+test('REG: createPost passes caller-provided shortLink and tags through', async () => {
+  const { client, calls } = clientWith(() => okJson({ group: 'g' }));
+  const tags = [{ value: 'launch', label: 'launch' }];
+  await client.createPost({
+    type: 'draft',
+    date: '2026-12-24T15:00:00.000Z',
+    integrationId: 'int-1',
+    content: 'shape check',
+    shortLink: true,
+    tags,
+  });
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body.shortLink, true);
+  assert.deepEqual(body.tags, tags);
+});
+
+test('REG: createPost rejects a non-boolean shortLink or non-array tags before any network call', async () => {
+  const { client, calls } = clientWith(() => okJson({}));
+  await assert.rejects(
+    () => client.createPost({
+      type: 'draft',
+      integrationId: 'int-1',
+      content: 'x',
+      shortLink: 'yes',
+    }),
+    /shortLink/,
+  );
+  await assert.rejects(
+    () => client.createPost({
+      type: 'draft',
+      integrationId: 'int-1',
+      content: 'x',
+      tags: 'launch',
+    }),
+    /tags/,
+  );
+  assert.equal(calls.length, 0, 'no network call was made');
+});
+
 // ─── AC9: upload ────────────────────────────────────────────────────────────
 
 test('AC9: uploadMedia posts multipart form data with the file in the file field', async () => {

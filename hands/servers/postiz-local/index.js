@@ -171,6 +171,17 @@ const TOOLS = [
           type: 'object',
           description: 'Optional per-channel settings object, passed through to the instance.',
         },
+        short_link: {
+          type: 'boolean',
+          description:
+            'Optional: shorten links in the post. The instance requires this field on create; defaults to false.',
+        },
+        tags: {
+          type: 'array',
+          description:
+            'Optional post tags, passed through to the instance (array of {value, label} objects). The instance requires this field on create; defaults to [].',
+          items: { type: 'object' },
+        },
       },
       required: ['integration_id', 'content'],
     },
@@ -223,6 +234,8 @@ async function dispatch(client, name, args) {
         content: args.content,
         images: args.images || [],
         settings: args.settings || {},
+        shortLink: args.short_link,
+        tags: args.tags,
       });
     case 'postiz_upload_media': {
       const filePath = args.file_path;

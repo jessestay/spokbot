@@ -7,7 +7,7 @@
 //   GET    /integrations/list        channels
 //   GET    /integrations/customers   groups
 //   GET    /posts/list               posts (page, limit, state, integrations, customer)
-//   POST   /posts/                   create {type:'draft'|'schedule'|'now', date, posts:[...]}
+//   POST   /posts/                   create {type:'draft'|'schedule'|'now', date, shortLink, tags, posts:[...]}
 //   DELETE /posts/:group             delete post (by group id)
 //   GET    /media/                   media list
 //   POST   /media/upload-server      media upload (multipart, field "file")
@@ -154,8 +154,23 @@ class PostizClient {
    * AC7/AC8 — POST /posts/ with the composer's body shape.
    * type: 'draft' | 'schedule' | 'now'. `images` entries pass through in the
    * shape the instance's upload returns ({id, path, ...}).
+   *
+   * The instance validates this body strictly: top-level `shortLink`
+   * (boolean) and `tags` (array) are REQUIRED with no server-side default —
+   * omitting them fails the create with HTTP 400 ("shortLink should not be
+   * null or undefined / tags must be an array"). Both default here
+   * (false / []) and caller-provided values pass through.
    */
-  async createPost({ type = 'draft', date, integrationId, content, images = [], settings = {} } = {}) {
+  async createPost({
+    type = 'draft',
+    date,
+    integrationId,
+    content,
+    images = [],
+    settings = {},
+    shortLink = false,
+    tags = [],
+  } = {}) {
     if (!POST_TYPES.includes(type)) {
       throw new Error(
         `createPost: type must be one of ${POST_TYPES.join('|')}, got ${JSON.stringify(type)}`,
@@ -165,9 +180,21 @@ class PostizClient {
     if (content === undefined || content === null) {
       throw new Error('createPost: content is required');
     }
+    if (typeof shortLink !== 'boolean') {
+      throw new Error(
+        `createPost: shortLink must be a boolean, got ${JSON.stringify(shortLink)}`,
+      );
+    }
+    if (!Array.isArray(tags)) {
+      throw new Error(
+        `createPost: tags must be an array, got ${JSON.stringify(tags)}`,
+      );
+    }
     const body = {
       type,
       date: date || new Date().toISOString(),
+      shortLink,
+      tags,
       posts: [
         {
           integration: { id: integrationId },
